@@ -206,15 +206,16 @@ main:
 MOV RSP, 0x1000
 MOV RAX, 0
 MOV RBX, 5
+MOV R9, 0          ; Loop counter
 loop:
-CMP RAX, RBX
+CMP R9, RBX
 NOP
 JE done
 PUSH RAX
 CALL increment_val
 POP RAX
 NOP
-INC RAX
+INC R9
 JMP loop
 done:
 HALT
@@ -274,6 +275,67 @@ JMP loop
 
 done:
 MOV RAX, RDX       ; Final result (60) in RAX
+HALT"""
+		},
+		{
+			"title": "Conditional Moves",
+			"code": """[CPU0]
+main:
+MOV RAX, 10
+MOV RBX, 20
+CMP RAX, RBX       ; 10 < 20, so condition 'Less' is true
+
+; Conditional Moves (avoids branch penalties!)
+MOV RCX, 100
+MOV RDX, 200
+
+CMOVL RCX, RDX     ; Expected: RCX becomes 200 (RAX < RBX is true)
+CMOVG R8, RDX      ; Expected: R8 remains 0 (RAX > RBX is false)
+
+; Example with equality
+MOV RAX, 5
+CMP RAX, 5
+CMOVE R9, RAX      ; Expected: R9 becomes 5 (RAX == 5 is true)
+
+HALT"""
+		},
+		{
+			"title": "Bitwise & Shifts",
+			"code": """[CPU0]
+main:
+; Bitwise Logic
+MOV RAX, 0b1100    ; 12 in decimal
+MOV RBX, 0b1010    ; 10 in decimal
+
+AND RAX, RBX       ; Expected: RAX = 0b1000 (8)
+MOV RCX, 0b1100
+OR RCX, RBX        ; Expected: RCX = 0b1110 (14)
+MOV RDX, 0b1100
+XOR RDX, RBX       ; Expected: RDX = 0b0110 (6)
+
+; Bit Shifts
+MOV R8, 1
+SHL R8, 3          ; Expected: R8 = 8 (1 << 3)
+MOV R9, 16
+SHR R9, 2          ; Expected: R9 = 4 (16 >> 2)
+
+HALT"""
+		},
+		{
+			"title": "String Literals (ASCII Packing)",
+			"code": """[CPU0]
+main:
+; Strings up to 8 characters are packed into 64-bit registers
+; First character is in the lowest byte (Little Endian style)
+MOV RAX, 'A'       ; RAX = 65 (0x41)
+MOV RBX, 'HELLO'   ; Packed ASCII values for H, E, L, L, O
+MOV RCX, "12345678"; 8 bytes exactly fills a 64-bit register
+
+; You can write strings to memory 8 bytes at a time
+MOV RSP, 0x1000
+MOV [RSP], "HELLO "
+MOV [RSP+6], "WORLD!"
+
 HALT"""
 		},
 		{

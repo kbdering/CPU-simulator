@@ -371,14 +371,29 @@ func _stage_execute(cycle: int) -> void:
 				Decoder.Opcode.IDIV: 
 					result = r["Vk"] / r["Vj"] if r["Vj"] != 0 else 0
 					latency = 10
+				Decoder.Opcode.CMOVE, Decoder.Opcode.CMOVNE, Decoder.Opcode.CMOVG, Decoder.Opcode.CMOVL:
+					var cond = false
+					var f_flags = r.get("Vl", 0) 
+					var f_zf = (f_flags & 1) != 0
+					var f_sf = (f_flags & 2) != 0
+					var f_of = (f_flags & 4) != 0
+					match uop.opcode:
+						Decoder.Opcode.CMOVE: cond = f_zf
+						Decoder.Opcode.CMOVNE: cond = not f_zf
+						Decoder.Opcode.CMOVG: cond = not f_zf and (f_sf == f_of)
+						Decoder.Opcode.CMOVL: cond = f_sf != f_of
+					if cond:
+						result = r["Vj"]
+					else:
+						result = r["Vk"]
 				Decoder.Opcode.SAR:
-					result = r["Vk"] >> r["Vj"]
+					result = r["Vj"] >> r["Vk"]
 					update_flags = true
 				Decoder.Opcode.SAL, Decoder.Opcode.SHL:
-					result = r["Vk"] << r["Vj"]
+					result = r["Vj"] << r["Vk"]
 					update_flags = true
 				Decoder.Opcode.SHR:
-					result = (r["Vk"] & -1) >> r["Vj"]
+					result = (r["Vj"] & -1) >> r["Vk"]
 					update_flags = true
 				Decoder.Opcode.HALT, Decoder.Opcode.NOP:
 					result = 0
@@ -714,6 +729,24 @@ func _stage_issue(cycle: int) -> void:
 					if registers.of: packed |= 4
 					if registers.cf: packed |= 8
 					vk = packed 
+
+			if uop.opcode in [Decoder.Opcode.CMOVE, Decoder.Opcode.CMOVNE, Decoder.Opcode.CMOVG, Decoder.Opcode.CMOVL]:
+				var f_alias = rat.get_alias("flags")
+				if f_alias["idx"] != -1 and rob.entries[f_alias["idx"]]["version"] == f_alias["version"] and rob.entries[f_alias["idx"]]["valid"]:
+					if rob.entries[f_alias["idx"]]["ready"]:
+						vl = rob.entries[f_alias["idx"]]["secondary_value" if f_alias["sec"] else "value"]
+					else:
+						ql = f_alias["idx"]
+						ql_sec = f_alias["sec"]
+						ql_ver = f_alias["version"]
+				else:
+					var packed = 0
+					if registers.zf: packed |= 1
+					if registers.sf: packed |= 2
+					if registers.of: packed |= 4
+					if registers.cf: packed |= 8
+					vl = packed
+
 
 			var is_sec_rsp = false
 			if uop.opcode in [Decoder.Opcode.PUSH, Decoder.Opcode.POP, Decoder.Opcode.CALL, Decoder.Opcode.RET]:

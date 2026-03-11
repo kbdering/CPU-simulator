@@ -6,12 +6,73 @@ func run_all_tests() -> void:
     _run_alu_tests()
     _run_branch_tests()
     _run_memory_tests()
+    _run_bitwise_tests()
+    _run_cmov_tests()
+    _run_string_literal_tests()
     
     print("\n=== STARTING INSTRUCTION TESTS (Out-of-Order) ===")
     setup_test(true)
     _run_alu_tests()
     _run_branch_tests()
     _run_memory_tests()
+    _run_bitwise_tests()
+    _run_cmov_tests()
+    _run_string_literal_tests()
+
+func _run_string_literal_tests() -> void:
+    # Single Char
+    reset_harness()
+    run_asm(["MOV RAX, 'A'", "HALT"])
+    assert_reg("RAX", 65, "Single Char Literal")
+
+    # Multi Char ASCII packing
+    reset_harness()
+    run_asm(["MOV RAX, 'AB'", "HALT"])
+    var expected = (66 << 8) | 65  # 'B' is 66, 'A' is 65
+    assert_reg("RAX", expected, "Multi Char Literal Packed")
+    
+    # 8-char string
+    reset_harness()
+    run_asm(["MOV R8, \"12345678\"", "HALT"])
+    var e = (56 << 56) | (55 << 48) | (54 << 40) | (53 << 32) | (52 << 24) | (51 << 16) | (50 << 8) | 49
+    assert_reg("R8", e, "8-Byte String Literal Packed")
+
+func _run_bitwise_tests() -> void:
+    # AND
+    reset_harness()
+    run_asm(["MOV RAX, 0b1100", "MOV RBX, 0b1010", "AND RAX, RBX", "HALT"])
+    assert_reg("RAX", 0b1000, "AND Register")
+
+    # OR
+    reset_harness()
+    run_asm(["MOV RAX, 0b1100", "MOV RBX, 0b1010", "OR RAX, RBX", "HALT"])
+    assert_reg("RAX", 0b1110, "OR Register")
+
+    # XOR
+    reset_harness()
+    run_asm(["MOV RAX, 0b1100", "MOV RBX, 0b1010", "XOR RAX, RBX", "HALT"])
+    assert_reg("RAX", 0b0110, "XOR Register")
+
+    # SHL
+    reset_harness()
+    run_asm(["MOV RAX, 1", "SHL RAX, 3", "HALT"])
+    assert_reg("RAX", 8, "SHL Register")
+
+    # SHR
+    reset_harness()
+    run_asm(["MOV RAX, 16", "SHR RAX, 2", "HALT"])
+    assert_reg("RAX", 4, "SHR Register")
+
+func _run_cmov_tests() -> void:
+    # CMOVL (taken)
+    reset_harness()
+    run_asm(["MOV RAX, 10", "MOV RBX, 20", "CMP RAX, RBX", "MOV RCX, 100", "MOV RDX, 200", "CMOVL RCX, RDX", "HALT"])
+    assert_reg("RCX", 200, "CMOVL Taken")
+
+    # CMOVG (not taken)
+    reset_harness()
+    run_asm(["MOV RAX, 10", "MOV RBX, 20", "CMP RAX, RBX", "MOV RCX, 100", "MOV RDX, 200", "CMOVG RCX, RDX", "HALT"])
+    assert_reg("RCX", 100, "CMOVG Not Taken")
 
 func _run_alu_tests() -> void:
     # ADD

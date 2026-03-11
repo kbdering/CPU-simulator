@@ -252,18 +252,22 @@ func decode(instruction_text: String) -> MicroOperation:
 		"CMOVE", "CMOVZ":
 			uop.opcode = Opcode.CMOVE
 			uop.src_op1 = _parse_operand(args[1])
+			uop.src_op2 = _parse_operand(args[0])
 			uop.dest_op = _parse_operand(args[0])
 		"CMOVNE", "CMOVNZ":
 			uop.opcode = Opcode.CMOVNE
 			uop.src_op1 = _parse_operand(args[1])
+			uop.src_op2 = _parse_operand(args[0])
 			uop.dest_op = _parse_operand(args[0])
 		"CMOVG", "CMOVNLE":
 			uop.opcode = Opcode.CMOVG
 			uop.src_op1 = _parse_operand(args[1])
+			uop.src_op2 = _parse_operand(args[0])
 			uop.dest_op = _parse_operand(args[0])
 		"CMOVL", "CMOVNGE":
 			uop.opcode = Opcode.CMOVL
 			uop.src_op1 = _parse_operand(args[1])
+			uop.src_op2 = _parse_operand(args[0])
 			uop.dest_op = _parse_operand(args[0])
 		"BT":
 			uop.opcode = Opcode.BT
@@ -324,13 +328,53 @@ func decode(instruction_text: String) -> MicroOperation:
 			
 	return uop
 
+func _is_int_str(s: String) -> bool:
+	var check = s.strip_edges()
+	if check.is_valid_int(): return true
+	if check.begins_with("0X") or check.begins_with("-0X"): return true
+	if check.begins_with("0B") or check.begins_with("-0B"): return true
+	if (check.begins_with("'") and check.ends_with("'")) or (check.begins_with('"') and check.ends_with('"')):
+		return true
+	return false
+
+func _parse_int_str(s: String) -> int:
+	var check = s.strip_edges()
+	
+	if (check.begins_with("'") and check.ends_with("'")) or (check.begins_with('"') and check.ends_with('"')):
+		var inner = check.substr(1, check.length() - 2)
+		var val = 0
+		var bytes_to_read = min(8, inner.length()) # Fit max 8 chars in 64 bits
+		for i in range(bytes_to_read):
+			# Pack ASCII values (little endian style, so first char is lowest byte)
+			val |= (inner.unicode_at(i) & 0xFF) << (i * 8)
+		return val
+
+	var is_neg = false
+	if check.begins_with("-"):
+		is_neg = true
+		check = check.substr(1)
+		
+	var val = 0
+	if check.begins_with("0X"):
+		val = check.hex_to_int()
+	elif check.begins_with("0B"):
+		var bin_part = check.substr(2)
+		for i in range(bin_part.length()):
+			val <<= 1
+			if bin_part[i] == "1":
+				val |= 1
+	else:
+		val = check.to_int()
+		
+	return -val if is_neg else val
+
 func _parse_operand(op_str: String) -> MicroOperand:
 	op_str = op_str.strip_edges()
 	if op_str.begins_with("[") and op_str.ends_with("]"):
 		var inner = op_str.substr(1, op_str.length() - 2).strip_edges()
 		
-		if inner.is_valid_int() or inner.begins_with("0x") or inner.begins_with("0X"):
-			var val = inner.hex_to_int() if (inner.begins_with("0x") or inner.begins_with("0X")) else inner.to_int()
+		if _is_int_str(inner):
+			var val = _parse_int_str(inner)
 			var op = MicroOperand.new(OperandType.MEMORY_ADDRESS, inner)
 			op.int_val = val
 			return op
@@ -351,10 +395,10 @@ func _parse_operand(op_str: String) -> MicroOperand:
 				# Index * Scale
 				var index_parts = part.split("*")
 				op.index_reg = index_parts[0].strip_edges()
-				op.scale = index_parts[1].strip_edges().to_int()
-			elif part.is_valid_int() or part.begins_with("0x") or part.begins_with("0X"):
+				op.scale = _parse_int_str(index_parts[1].strip_edges())
+			elif _is_int_str(part):
 				# Displacement
-				var val = part.hex_to_int() if (part.begins_with("0x") or part.begins_with("0X")) else part.to_int()
+				var val = _parse_int_str(part)
 				op.reg_offset += val
 			else:
 				# Register (Base or Index with scale=1)
@@ -366,12 +410,8 @@ func _parse_operand(op_str: String) -> MicroOperand:
 		
 		return op
 
-	elif op_str.is_valid_int() or op_str.begins_with("0x") or op_str.begins_with("0X"):
-		var val = 0
-		if op_str.begins_with("0X") or op_str.begins_with("0x"):
-			val = op_str.hex_to_int()
-		else:
-			val = op_str.to_int()
+	elif _is_int_str(op_str):
+		var val = _parse_int_str(op_str)
 		var op = MicroOperand.new(OperandType.IMMEDIATE, op_str)
 		op.int_val = val
 		return op

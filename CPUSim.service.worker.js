@@ -4,7 +4,7 @@
 // Incrementing CACHE_VERSION will kick off the install event and force
 // previously cached resources to be updated from the network.
 /** @type {string} */
-const CACHE_VERSION = '1773001444|41543139079';
+const CACHE_VERSION = '1773256398|30912156678';
 /** @type {string} */
 const CACHE_PREFIX = 'CPU Sim-sw-cache-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;

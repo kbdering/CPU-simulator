@@ -337,8 +337,13 @@ func _stage_execute(cycle: int) -> void:
 				if cond:
 					result = val1
 				else:
-					result = _get_operand_value(uop.dest_op)
+					result = val2
 			Decoder.Opcode.ADD: result = val2 + val1
+			Decoder.Opcode.AND: result = val1 & val2
+			Decoder.Opcode.OR: result = val1 | val2
+			Decoder.Opcode.XOR: result = val1 ^ val2
+			Decoder.Opcode.SHL, Decoder.Opcode.SAL: result = val1 << val2
+			Decoder.Opcode.SHR, Decoder.Opcode.SAR: result = val1 >> val2
 			Decoder.Opcode.SUB, Decoder.Opcode.CMP: result = val1 - val2
 			Decoder.Opcode.PUSH:
 				new_rsp -= 8

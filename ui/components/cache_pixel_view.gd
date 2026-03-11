@@ -247,8 +247,19 @@ func _get_tooltip(at_position: Vector2) -> String:
 		var preview = "0x"
 		for i in range(min(8, line.data.size())):
 			preview += "%02X" % line.data[i]
-		tooltip += "Data: " + preview
+		tooltip += "Data (Hex): " + preview
 		if line.data.size() > 8:
 			tooltip += "..."
+		
+		# Decode the full cache line as ASCII string
+		var ascii_str = ""
+		for i in range(line.data.size()):
+			var c = line.data[i]
+			# Printable ASCII range
+			if c >= 32 and c <= 126:
+				ascii_str += String.chr(c)
+			else:
+				ascii_str += "."
+		tooltip += "\nASCII: " + ascii_str
 		
 	return tooltip

@@ -1,0 +1,104 @@
+[gd_scene format=3 uid="uid://c5xk404xj6c7c"]
+
+[ext_resource type="Script" path="res://ui/components/help_window.gd" id="1_hx7d9"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bg_window"]
+bg_color = Color(0.12, 0.12, 0.12, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.3, 0.3, 0.3, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[node name="HelpWindow" type="Window"]
+title = "Help & Examples"
+initial_position = 2
+size = Vector2i(800, 600)
+visible = false
+exclusive = true
+script = ExtResource("1_hx7d9")
+
+[node name="Panel" type="PanelContainer" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_bg_window")
+
+[node name="Margin" type="MarginContainer" parent="Panel"]
+layout_mode = 2
+theme_override_constants/margin_left = 15
+theme_override_constants/margin_top = 15
+theme_override_constants/margin_right = 15
+theme_override_constants/margin_bottom = 15
+
+[node name="TabContainer" type="TabContainer" parent="Panel/Margin"]
+layout_mode = 2
+
+[node name="Instructions" type="MarginContainer" parent="Panel/Margin/TabContainer"]
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 10
+
+[node name="ScrollContainer" type="ScrollContainer" parent="Panel/Margin/TabContainer/Instructions"]
+layout_mode = 2
+
+[node name="RichTextLabel" type="RichTextLabel" parent="Panel/Margin/TabContainer/Instructions/ScrollContainer"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_font_sizes/normal_font_size = 14
+theme_override_font_sizes/bold_font_size = 16
+bbcode_enabled = true
+text = "Loading instructions..."
+
+[node name="Examples" type="MarginContainer" parent="Panel/Margin/TabContainer"]
+visible = false
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 10
+
+[node name="HSplitContainer" type="HSplitContainer" parent="Panel/Margin/TabContainer/Examples"]
+layout_mode = 2
+split_offset = 200
+
+[node name="ExampleList" type="ItemList" parent="Panel/Margin/TabContainer/Examples/HSplitContainer"]
+layout_mode = 2
+
+[node name="CodeView" type="VBoxContainer" parent="Panel/Margin/TabContainer/Examples/HSplitContainer"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="CodeEdit" type="TextEdit" parent="Panel/Margin/TabContainer/Examples/HSplitContainer/CodeView"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_colors/font_color = Color(0.8, 0.9, 0.8, 1)
+theme_override_colors/background_color = Color(0.05, 0.05, 0.05, 1)
+theme_override_font_sizes/font_size = 14
+editable = false
+highlight_current_line = true
+draw_tabs = true
+draw_spaces = true
+
+[node name="HBox" type="HBoxContainer" parent="Panel/Margin/TabContainer/Examples/HSplitContainer/CodeView"]
+layout_mode = 2
+theme_override_constants/separation = 10
+alignment = 2
+
+[node name="CopyBtn" type="Button" parent="Panel/Margin/TabContainer/Examples/HSplitContainer/CodeView/HBox"]
+layout_mode = 2
+text = "Copy to Clipboard"
+
+[node name="UseBtn" type="Button" parent="Panel/Margin/TabContainer/Examples/HSplitContainer/CodeView/HBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.4, 1, 0.4, 1)
+text = "Use This Example"

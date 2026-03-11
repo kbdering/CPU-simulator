@@ -1,0 +1,391 @@
+class_name Decoder
+extends Node
+
+## Parses pseudo-assembly into Micro-Operations (uOps) for the Pipeline.
+
+enum Opcode {
+	NOP = 0,
+	MOV = 1,
+	ADD = 2,
+	SUB = 3,
+	CMP = 4,
+	JMP = 5,
+	JE = 6, # Jump if Equal (ZF=1)
+	JNE = 7, # Jump if Not Equal (ZF=0)
+	PUSH = 8,
+	POP = 9,
+	CALL = 10,
+	RET = 11,
+	MUL = 12,
+	DIV = 13,
+	AND = 14,
+	OR = 15,
+	XOR = 16,
+	SHL = 17,
+	SAR = 18,
+	LEA = 19,
+	INC = 20,
+	DEC = 21,
+	NEG = 22,
+	NOT = 23,
+	TEST = 24,
+	XCHG = 25,
+	JG = 26,  # Jump if Greater
+	JL = 27,  # Jump if Less
+	JGE = 28, # Jump if Greater or Equal
+	JLE = 29, # Jump if Less or Equal
+	JA = 30,  # Jump if Above (Unsigned >)
+	JB = 31,  # Jump if Below (Unsigned <)
+	JAE = 32, # Jump if Above or Equal
+	JBE = 33, # Jump if Below or Equal
+	SHR = 34,
+	SAL = 35,
+	IMUL = 36,
+	IDIV = 37,
+	CMOVE = 38,
+	CMOVNE = 39,
+	CMOVG = 40,
+	CMOVL = 41,
+	MOVZX = 42,
+	MOVSX = 43,
+	BT = 44,
+	BTS = 45,
+	BTR = 46,
+	HALT = 99
+}
+
+enum OperandType {
+	NONE,
+	REGISTER,
+	IMMEDIATE,
+	MEMORY_ADDRESS,
+	MEMORY_REGISTER_INDIRECT # e.g. [rax]
+}
+
+class MicroOperand:
+	var type: int = OperandType.NONE
+	var value: String = "" # Register name or string representation of immediate/address
+	var int_val: int = 0   # Parsed integer value if immediate or address
+	var reg_offset: int = 0 # Displacement
+	var index_reg: String = "" # Optional index register
+	var scale: int = 1      # Scale for index register (1, 2, 4, 8)
+	
+	func _init(t, v=""):
+		type = t
+		value = v
+		if t in [OperandType.IMMEDIATE, OperandType.MEMORY_ADDRESS]:
+			int_val = value.to_int()
+
+class MicroOperation:
+	var opcode: int = Opcode.NOP
+	var src_op1: MicroOperand = null
+	var src_op2: MicroOperand = null
+	var dest_op: MicroOperand = null
+	var data_size: int = 8 # Default to 64-bit (8 bytes)
+	var original_text: String = ""
+	
+	func _init(text: String):
+		original_text = text
+
+func decode(instruction_text: String) -> MicroOperation:
+	instruction_text = instruction_text.strip_edges().to_upper()
+	var uop = MicroOperation.new(instruction_text)
+	
+	if instruction_text == "" or instruction_text.begins_with(";"):
+		return uop
+		
+	var parts = instruction_text.split(" ", false, 1)
+	if parts.size() == 0:
+		return uop
+		
+	var mnemonic = parts[0]
+	var args_str = ""
+	if parts.size() > 1:
+		args_str = parts[1]
+	
+	# Detect and remove size directives: BYTE, WORD, DWORD, QWORD
+	var upper_args = args_str.to_upper()
+	if "BYTE " in upper_args:
+		uop.data_size = 1
+		args_str = args_str.replace("BYTE ", "").replace("BYTE", "")
+	elif "WORD " in upper_args:
+		uop.data_size = 2
+		args_str = args_str.replace("WORD ", "").replace("WORD", "")
+	elif "DWORD " in upper_args:
+		uop.data_size = 4
+		args_str = args_str.replace("DWORD ", "").replace("DWORD", "")
+	elif "QWORD " in upper_args:
+		uop.data_size = 8
+		args_str = args_str.replace("QWORD ", "").replace("QWORD", "")
+		
+	var args = args_str.split(",")
+	for i in range(args.size()):
+		args[i] = args[i].strip_edges()
+		
+	# Infer size from register names if not explicitly set
+	if uop.data_size == 8: # Only infer if not already overridden by directive
+		for arg in args:
+			var size = _get_register_size(arg)
+			if size != 0:
+				uop.data_size = size
+				break
+	
+	match mnemonic:
+		"MOV":
+			uop.opcode = Opcode.MOV
+			uop.src_op1 = _parse_operand(args[1])
+			uop.dest_op = _parse_operand(args[0])
+		"MOVZX":
+			uop.opcode = Opcode.MOVZX
+			uop.src_op1 = _parse_operand(args[1])
+			uop.dest_op = _parse_operand(args[0])
+		"MOVSX":
+			uop.opcode = Opcode.MOVSX
+			uop.src_op1 = _parse_operand(args[1])
+			uop.dest_op = _parse_operand(args[0])
+		"ADD":
+			uop.opcode = Opcode.ADD
+			uop.src_op1 = _parse_operand(args[0])
+			uop.src_op2 = _parse_operand(args[1])
+			uop.dest_op = _parse_operand(args[0])
+		"SUB":
+			uop.opcode = Opcode.SUB
+			uop.src_op1 = _parse_operand(args[0])
+			uop.src_op2 = _parse_operand(args[1])
+			uop.dest_op = _parse_operand(args[0])
+		"CMP":
+			uop.opcode = Opcode.CMP
+			uop.src_op1 = _parse_operand(args[0])
+			uop.src_op2 = _parse_operand(args[1])
+		"MUL":
+			uop.opcode = Opcode.MUL
+			uop.src_op1 = _parse_operand(args[0])
+			uop.src_op2 = _parse_operand(args[1])
+			uop.dest_op = _parse_operand(args[0])
+		"IMUL":
+			uop.opcode = Opcode.IMUL
+			uop.src_op1 = _parse_operand(args[0])
+			uop.src_op2 = _parse_operand(args[1])
+			uop.dest_op = _parse_operand(args[0])
+		"DIV":
+			uop.opcode = Opcode.DIV
+			uop.src_op1 = _parse_operand(args[0])
+			uop.src_op2 = _parse_operand(args[1])
+			uop.dest_op = _parse_operand(args[0])
+		"IDIV":
+			uop.opcode = Opcode.IDIV
+			uop.src_op1 = _parse_operand(args[0])
+			uop.src_op2 = _parse_operand(args[1])
+			uop.dest_op = _parse_operand(args[0])
+		"AND":
+			uop.opcode = Opcode.AND
+			uop.src_op1 = _parse_operand(args[0])
+			uop.src_op2 = _parse_operand(args[1])
+			uop.dest_op = _parse_operand(args[0])
+		"OR":
+			uop.opcode = Opcode.OR
+			uop.src_op1 = _parse_operand(args[0])
+			uop.src_op2 = _parse_operand(args[1])
+			uop.dest_op = _parse_operand(args[0])
+		"XOR":
+			uop.opcode = Opcode.XOR
+			uop.src_op1 = _parse_operand(args[0])
+			uop.src_op2 = _parse_operand(args[1])
+			uop.dest_op = _parse_operand(args[0])
+		"SHL":
+			uop.opcode = Opcode.SHL
+			uop.src_op1 = _parse_operand(args[0])
+			uop.src_op2 = _parse_operand(args[1])
+			uop.dest_op = _parse_operand(args[0])
+		"SHR":
+			uop.opcode = Opcode.SHR
+			uop.src_op1 = _parse_operand(args[0])
+			uop.src_op2 = _parse_operand(args[1])
+			uop.dest_op = _parse_operand(args[0])
+		"SAR":
+			uop.opcode = Opcode.SAR
+			uop.src_op1 = _parse_operand(args[1])
+			uop.src_op2 = _parse_operand(args[0])
+			uop.dest_op = _parse_operand(args[0])
+		"SAL":
+			uop.opcode = Opcode.SAL
+			uop.src_op1 = _parse_operand(args[1])
+			uop.src_op2 = _parse_operand(args[0])
+			uop.dest_op = _parse_operand(args[0])
+		"LEA":
+			uop.opcode = Opcode.LEA
+			uop.src_op1 = _parse_operand(args[1])
+			uop.dest_op = _parse_operand(args[0])
+		"JMP":
+			uop.opcode = Opcode.JMP
+			uop.src_op1 = _parse_operand(args[0])
+		"JE", "JZ":
+			uop.opcode = Opcode.JE
+			uop.src_op1 = _parse_operand(args[0])
+		"JNE", "JNZ":
+			uop.opcode = Opcode.JNE
+			uop.src_op1 = _parse_operand(args[0])
+		"JG", "JNLE":
+			uop.opcode = Opcode.JG
+			uop.src_op1 = _parse_operand(args[0])
+		"JL", "JNGE":
+			uop.opcode = Opcode.JL
+			uop.src_op1 = _parse_operand(args[0])
+		"JGE", "JNL":
+			uop.opcode = Opcode.JGE
+			uop.src_op1 = _parse_operand(args[0])
+		"JLE", "JNG":
+			uop.opcode = Opcode.JLE
+			uop.src_op1 = _parse_operand(args[0])
+		"JA", "JNBE":
+			uop.opcode = Opcode.JA
+			uop.src_op1 = _parse_operand(args[0])
+		"JB", "JNAE":
+			uop.opcode = Opcode.JB
+			uop.src_op1 = _parse_operand(args[0])
+		"JAE", "JNB":
+			uop.opcode = Opcode.JAE
+			uop.src_op1 = _parse_operand(args[0])
+		"JBE", "JNA":
+			uop.opcode = Opcode.JBE
+			uop.src_op1 = _parse_operand(args[0])
+		"CMOVE", "CMOVZ":
+			uop.opcode = Opcode.CMOVE
+			uop.src_op1 = _parse_operand(args[1])
+			uop.dest_op = _parse_operand(args[0])
+		"CMOVNE", "CMOVNZ":
+			uop.opcode = Opcode.CMOVNE
+			uop.src_op1 = _parse_operand(args[1])
+			uop.dest_op = _parse_operand(args[0])
+		"CMOVG", "CMOVNLE":
+			uop.opcode = Opcode.CMOVG
+			uop.src_op1 = _parse_operand(args[1])
+			uop.dest_op = _parse_operand(args[0])
+		"CMOVL", "CMOVNGE":
+			uop.opcode = Opcode.CMOVL
+			uop.src_op1 = _parse_operand(args[1])
+			uop.dest_op = _parse_operand(args[0])
+		"BT":
+			uop.opcode = Opcode.BT
+			uop.src_op1 = _parse_operand(args[0])
+			uop.src_op2 = _parse_operand(args[1])
+		"BTS":
+			uop.opcode = Opcode.BTS
+			uop.src_op1 = _parse_operand(args[0])
+			uop.src_op2 = _parse_operand(args[1])
+			uop.dest_op = _parse_operand(args[0])
+		"BTR":
+			uop.opcode = Opcode.BTR
+			uop.src_op1 = _parse_operand(args[0])
+			uop.src_op2 = _parse_operand(args[1])
+			uop.dest_op = _parse_operand(args[0])
+		"INC":
+			uop.opcode = Opcode.INC
+			uop.src_op1 = _parse_operand(args[0])
+			uop.dest_op = _parse_operand(args[0])
+		"DEC":
+			uop.opcode = Opcode.DEC
+			uop.src_op1 = _parse_operand(args[0])
+			uop.dest_op = _parse_operand(args[0])
+		"NEG":
+			uop.opcode = Opcode.NEG
+			uop.src_op1 = _parse_operand(args[0])
+			uop.dest_op = _parse_operand(args[0])
+		"NOT":
+			uop.opcode = Opcode.NOT
+			uop.src_op1 = _parse_operand(args[0])
+			uop.dest_op = _parse_operand(args[0])
+		"TEST":
+			uop.opcode = Opcode.TEST
+			uop.src_op1 = _parse_operand(args[0])
+			uop.src_op2 = _parse_operand(args[1])
+		"XCHG":
+			uop.opcode = Opcode.XCHG
+			uop.src_op1 = _parse_operand(args[0])
+			uop.src_op2 = _parse_operand(args[1])
+			uop.dest_op = _parse_operand(args[0])
+		"PUSH":
+			uop.opcode = Opcode.PUSH
+			uop.src_op1 = _parse_operand(args[0])
+		"POP":
+			uop.opcode = Opcode.POP
+			uop.dest_op = _parse_operand(args[0])
+		"CALL":
+			uop.opcode = Opcode.CALL
+			uop.src_op1 = _parse_operand(args[0])
+		"RET":
+			uop.opcode = Opcode.RET
+		"HALT":
+			uop.opcode = Opcode.HALT
+		"NOP":
+			uop.opcode = Opcode.NOP
+		_:
+			push_error("Unknown instruction mnemonic: ", mnemonic)
+			
+	return uop
+
+func _parse_operand(op_str: String) -> MicroOperand:
+	op_str = op_str.strip_edges()
+	if op_str.begins_with("[") and op_str.ends_with("]"):
+		var inner = op_str.substr(1, op_str.length() - 2).strip_edges()
+		
+		if inner.is_valid_int() or inner.begins_with("0x") or inner.begins_with("0X"):
+			var val = inner.hex_to_int() if (inner.begins_with("0x") or inner.begins_with("0X")) else inner.to_int()
+			var op = MicroOperand.new(OperandType.MEMORY_ADDRESS, inner)
+			op.int_val = val
+			return op
+			
+		# Complex Mode Parser: [base + index * scale + disp]
+		# Support: [RAX], [RAX+8], [RAX+RBX], [RAX+RBX*4+8], etc.
+		var op = MicroOperand.new(OperandType.MEMORY_REGISTER_INDIRECT)
+		
+		# Replace '-' with '+-' to simplify splitting
+		var normalized = inner.replace("-", "+-")
+		var parts = normalized.split("+")
+		
+		for part in parts:
+			part = part.strip_edges()
+			if part == "": continue
+			
+			if "*" in part:
+				# Index * Scale
+				var index_parts = part.split("*")
+				op.index_reg = index_parts[0].strip_edges()
+				op.scale = index_parts[1].strip_edges().to_int()
+			elif part.is_valid_int() or part.begins_with("0x") or part.begins_with("0X"):
+				# Displacement
+				var val = part.hex_to_int() if (part.begins_with("0x") or part.begins_with("0X")) else part.to_int()
+				op.reg_offset += val
+			else:
+				# Register (Base or Index with scale=1)
+				if op.value == "":
+					op.value = part
+				else:
+					op.index_reg = part
+					op.scale = 1
+		
+		return op
+
+	elif op_str.is_valid_int() or op_str.begins_with("0x") or op_str.begins_with("0X"):
+		var val = 0
+		if op_str.begins_with("0X") or op_str.begins_with("0x"):
+			val = op_str.hex_to_int()
+		else:
+			val = op_str.to_int()
+		var op = MicroOperand.new(OperandType.IMMEDIATE, op_str)
+		op.int_val = val
+		return op
+	else:
+		return MicroOperand.new(OperandType.REGISTER, op_str)
+
+func _get_register_size(reg_name: String) -> int:
+	var name = reg_name.to_lower().strip_edges()
+	if name in ["rax", "rbx", "rcx", "rdx", "rsi", "rdi", "rbp", "rsp", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15"]:
+		return 8
+	if name in ["eax", "ebx", "ecx", "edx", "esi", "edi", "ebp", "esp", "r8d", "r9d", "r10d", "r11d", "r12d", "r13d", "r14d", "r15d"]:
+		return 4
+	if name in ["ax", "bx", "cx", "dx", "si", "di", "bp", "sp", "r8w", "r9w", "r10w", "r11w", "r12w", "r13w", "r14w", "r15w"]:
+		return 2
+	if name in ["al", "ah", "bl", "bh", "cl", "ch", "dl", "dh", "sil", "dil", "bpl", "spl", "r8b", "r9b", "r10b", "r11b", "r12b", "r13b", "r14b", "r15b"]:
+		return 1
+	return 0 # Not a register or unknown size

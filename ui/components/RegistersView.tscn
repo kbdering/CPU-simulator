@@ -1,0 +1,60 @@
+[gd_scene format=3 uid="uid://c6xk4e4xj6c7c"]
+
+[ext_resource type="Script" path="res://ui/components/registers_view.gd" id="1_a2b3c"]
+
+[node name="RegistersView" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_a2b3c")
+
+[node name="Panel" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBoxContainer" type="VBoxContainer" parent="Panel"]
+layout_mode = 2
+
+[node name="Header" type="HBoxContainer" parent="Panel/VBoxContainer"]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="Panel/VBoxContainer/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Registers (x86_64)"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="FormatButton" type="OptionButton" parent="Panel/VBoxContainer/Header"]
+layout_mode = 2
+item_count = 4
+selected = 0
+popup/item_0/text = "Decimal"
+popup/item_0/id = 0
+popup/item_1/text = "Hexadecimal"
+popup/item_1/id = 1
+popup/item_2/text = "Binary"
+popup/item_2/id = 2
+popup/item_3/text = "String"
+popup/item_3/id = 3
+
+[node name="ScrollContainer" type="ScrollContainer" parent="Panel/VBoxContainer"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="RegGrid" type="GridContainer" parent="Panel/VBoxContainer/ScrollContainer"]
+layout_mode = 2
+size_flags_horizontal = 3
+columns = 2
+
+[node name="FlagsLabel" type="Label" parent="Panel/VBoxContainer"]
+layout_mode = 2
+text = "EFLAGS: ZF=0 SF=0 OF=0 CF=0"
+horizontal_alignment = 1

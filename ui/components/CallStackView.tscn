@@ -1,0 +1,48 @@
+[gd_scene format=3 uid="uid://batptwk2vlitk"]
+
+[ext_resource type="Script" path="res://ui/components/call_stack_view.gd" id="1_stack"]
+
+[node name="CallStackView" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_stack")
+
+[node name="Panel" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="Panel"]
+layout_mode = 2
+
+[node name="Header" type="Label" parent="Panel/VBox"]
+layout_mode = 2
+text = "Execution State & Call Stack"
+horizontal_alignment = 1
+
+[node name="InstructionLabel" type="RichTextLabel" parent="Panel/VBox"]
+layout_mode = 2
+text = "Current Instruction:
+0x1000: NOP"
+fit_content = true
+
+[node name="FunctionLabel" type="Label" parent="Panel/VBox"]
+layout_mode = 2
+text = "Active Call Frame:"
+horizontal_alignment = 0
+
+[node name="ScrollContainer" type="ScrollContainer" parent="Panel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="Grid" type="GridContainer" parent="Panel/VBox/ScrollContainer"]
+layout_mode = 2
+size_flags_horizontal = 3
+columns = 2

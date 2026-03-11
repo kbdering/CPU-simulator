@@ -1,0 +1,130 @@
+[gd_scene load_steps=3 format=3 uid="uid://ooo_pipe_view_0"]
+
+[ext_resource type="Script" path="res://ui/components/ooo_pipeline_view.gd" id="1_hx7d8"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bg"]
+bg_color = Color(0.1, 0.1, 0.1, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.3, 0.3, 0.3, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[node name="OOOPipelineView" type="VBoxContainer"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+size_flags_vertical = 3
+script = ExtResource("1_hx7d8")
+
+[node name="TitleBox" type="HBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="TitleBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9, 0.7, 0.2, 1)
+theme_override_font_sizes/font_size = 14
+text = "TOMASULO ENGINE (OoO)"
+
+[node name="StallLabel" type="Label" parent="TitleBox"]
+layout_mode = 2
+size_flags_horizontal = 10
+theme_override_colors/font_color = Color(0.9, 0.2, 0.2, 1)
+text = "STALL: None"
+
+[node name="TopRow" type="HBoxContainer" parent="."]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="FetchPanel" type="PanelContainer" parent="TopRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("StyleBoxFlat_bg")
+
+[node name="VBox" type="VBoxContainer" parent="TopRow/FetchPanel"]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="TopRow/FetchPanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.6, 0.8, 1, 1)
+text = "Fetch Queue"
+horizontal_alignment = 1
+
+[node name="FetchList" type="ItemList" parent="TopRow/FetchPanel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_colors/font_color = Color(0.8, 0.8, 0.8, 1)
+
+[node name="RATPanel" type="PanelContainer" parent="TopRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("StyleBoxFlat_bg")
+
+[node name="VBox" type="VBoxContainer" parent="TopRow/RATPanel"]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="TopRow/RATPanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9, 0.6, 0.9, 1)
+text = "Alias Table (RAT)"
+horizontal_alignment = 1
+
+[node name="RATList" type="ItemList" parent="TopRow/RATPanel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_colors/font_color = Color(0.8, 0.8, 0.8, 1)
+
+[node name="MiddleRow" type="HBoxContainer" parent="."]
+layout_mode = 2
+size_flags_vertical = 3
+size_flags_stretch_ratio = 1.5
+
+[node name="RSPanel" type="PanelContainer" parent="MiddleRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("StyleBoxFlat_bg")
+
+[node name="VBox" type="VBoxContainer" parent="MiddleRow/RSPanel"]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="MiddleRow/RSPanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.8, 0.4, 1)
+text = "Reservation Stations (Waiting)"
+horizontal_alignment = 1
+
+[node name="RSList" type="ItemList" parent="MiddleRow/RSPanel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_colors/font_color = Color(0.8, 0.8, 0.8, 1)
+
+[node name="BottomRow" type="HBoxContainer" parent="."]
+layout_mode = 2
+size_flags_vertical = 3
+size_flags_stretch_ratio = 1.5
+
+[node name="ROBPanel" type="PanelContainer" parent="BottomRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("StyleBoxFlat_bg")
+
+[node name="VBox" type="VBoxContainer" parent="BottomRow/ROBPanel"]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="BottomRow/ROBPanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.4, 0.9, 0.5, 1)
+text = "Reorder Buffer (ROB) [Commit Order]"
+horizontal_alignment = 1
+
+[node name="ROBList" type="ItemList" parent="BottomRow/ROBPanel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_fonts/font = null
+theme_override_colors/font_color = Color(0.8, 0.8, 0.8, 1)

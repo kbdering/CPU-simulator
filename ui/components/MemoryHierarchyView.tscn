@@ -1,0 +1,64 @@
+[gd_scene format=3 uid="uid://cbjpjc7oyyhgk"]
+
+[ext_resource type="Script" uid="uid://cufsvk41gc2lc" path="res://ui/components/memory_hierarchy_view.gd" id="1_a2b3c"]
+
+[node name="MemoryHierarchyView" type="Control" unique_id=893835268]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_a2b3c")
+
+[node name="Panel" type="PanelContainer" parent="." unique_id=1838196011]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="Panel" unique_id=185311210]
+layout_mode = 2
+
+[node name="Header" type="Label" parent="Panel/VBox" unique_id=1092229813]
+layout_mode = 2
+text = "Memory & Caches"
+horizontal_alignment = 1
+
+[node name="ScrollOut" type="ScrollContainer" parent="Panel/VBox" unique_id=1486986913]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="ContentVBox" type="VBoxContainer" parent="Panel/VBox/ScrollOut" unique_id=401860189]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 20
+
+[node name="L1D" type="VBoxContainer" parent="Panel/VBox/ScrollOut/ContentVBox" unique_id=529653609]
+layout_mode = 2
+
+[node name="Header" type="Label" parent="Panel/VBox/ScrollOut/ContentVBox/L1D" unique_id=1831864577]
+layout_mode = 2
+text = "L1 Data Caches"
+horizontal_alignment = 1
+
+[node name="L2" type="VBoxContainer" parent="Panel/VBox/ScrollOut/ContentVBox" unique_id=1441331253]
+layout_mode = 2
+
+[node name="Header" type="Label" parent="Panel/VBox/ScrollOut/ContentVBox/L2" unique_id=1473831830]
+layout_mode = 2
+text = "L2 Caches"
+horizontal_alignment = 1
+
+[node name="L3_Shared" type="VBoxContainer" parent="Panel/VBox/ScrollOut/ContentVBox" unique_id=2008735251]
+clip_contents = true
+layout_mode = 2
+size_flags_vertical = 3
+size_flags_stretch_ratio = 2.16
+
+[node name="Header" type="Label" parent="Panel/VBox/ScrollOut/ContentVBox/L3_Shared" unique_id=1950048391]
+layout_mode = 2
+text = "L3 Shared Caches"
+horizontal_alignment = 1

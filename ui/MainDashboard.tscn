@@ -1,0 +1,181 @@
+[gd_scene format=3 uid="uid://oa2c8d6ukpw1"]
+
+[ext_resource type="Script" uid="uid://dy740jgif3nb3" path="res://ui/main_dashboard.gd" id="1_a2b3c"]
+[ext_resource type="Texture2D" uid="uid://ctl6g2amxgg01" path="res://ui/cpu_bg.png" id="2_bgtex"]
+[ext_resource type="PackedScene" uid="uid://cbjpjc7oyyhgk" path="res://ui/components/MemoryHierarchyView.tscn" id="5_mview"]
+[ext_resource type="PackedScene" uid="uid://c5xk404xj6c7c" path="res://ui/components/HelpWindow.tscn" id="7_help"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bg_dark"]
+bg_color = Color(0.1, 0.1, 0.1, 0.85)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[node name="MainDashboard" type="Control" unique_id=1607121316]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_a2b3c")
+
+[node name="Background" type="TextureRect" parent="." unique_id=1895756825]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+texture = ExtResource("2_bgtex")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="Margin" type="MarginContainer" parent="." unique_id=579175482]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 20
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 20
+
+[node name="HBox" type="HBoxContainer" parent="Margin" unique_id=1371753744]
+layout_mode = 2
+theme_override_constants/separation = 20
+
+[node name="LeftPanel" type="VBoxContainer" parent="Margin/HBox" unique_id=847881358]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 20
+
+[node name="ControlsPanel" type="PanelContainer" parent="Margin/HBox/LeftPanel" unique_id=1338237951]
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_bg_dark")
+
+[node name="Margin" type="MarginContainer" parent="Margin/HBox/LeftPanel/ControlsPanel" unique_id=1636581808]
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 10
+
+[node name="HBox" type="HBoxContainer" parent="Margin/HBox/LeftPanel/ControlsPanel/Margin" unique_id=719373922]
+layout_mode = 2
+theme_override_constants/separation = 15
+
+[node name="PlayBtn" type="Button" parent="Margin/HBox/LeftPanel/ControlsPanel/Margin/HBox" unique_id=471970027]
+layout_mode = 2
+text = "Play"
+
+[node name="PauseBtn" type="Button" parent="Margin/HBox/LeftPanel/ControlsPanel/Margin/HBox" unique_id=1625191641]
+layout_mode = 2
+text = "Pause"
+
+[node name="StepBtn" type="Button" parent="Margin/HBox/LeftPanel/ControlsPanel/Margin/HBox" unique_id=1269131356]
+layout_mode = 2
+text = "Next Cycle"
+
+[node name="Label" type="Label" parent="Margin/HBox/LeftPanel/ControlsPanel/Margin/HBox" unique_id=1702148489]
+layout_mode = 2
+text = "Speed Hz:"
+
+[node name="SpeedSpin" type="SpinBox" parent="Margin/HBox/LeftPanel/ControlsPanel/Margin/HBox" unique_id=264266470]
+layout_mode = 2
+min_value = 0.5
+step = 0.5
+value = 2.5
+
+[node name="CycleLabel" type="Label" parent="Margin/HBox/LeftPanel/ControlsPanel/Margin/HBox" unique_id=1942796085]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Cycle: 0"
+horizontal_alignment = 2
+
+[node name="VSeparator" type="VSeparator" parent="Margin/HBox/LeftPanel/ControlsPanel/Margin/HBox" unique_id=459111822]
+layout_mode = 2
+
+[node name="ArchitectureSelect" type="OptionButton" parent="Margin/HBox/LeftPanel/ControlsPanel/Margin/HBox" unique_id=1401673651]
+layout_mode = 2
+selected = 1
+item_count = 2
+popup/item_0/text = "Tomasulo (Out-of-Order)"
+popup/item_0/id = 0
+popup/item_1/text = "Superscalar (In-Order)"
+popup/item_1/id = 1
+
+[node name="VSeparator2" type="VSeparator" parent="Margin/HBox/LeftPanel/ControlsPanel/Margin/HBox" unique_id=378587523]
+layout_mode = 2
+
+[node name="HelpBtn" type="Button" parent="Margin/HBox/LeftPanel/ControlsPanel/Margin/HBox" unique_id=305112805]
+layout_mode = 2
+text = "Help / Examples"
+
+[node name="CoresBoxContainer" type="HBoxContainer" parent="Margin/HBox/LeftPanel" unique_id=1386540050]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 20
+
+[node name="RightPanel" type="VBoxContainer" parent="Margin/HBox" unique_id=1248203650]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 0.3
+theme_override_constants/separation = 20
+
+[node name="MemoryHierarchyWrapper" type="PanelContainer" parent="Margin/HBox/RightPanel" unique_id=1240595705]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_styles/panel = SubResource("StyleBoxFlat_bg_dark")
+
+[node name="MemoryHierarchyView" parent="Margin/HBox/RightPanel/MemoryHierarchyWrapper" unique_id=1351419183 instance=ExtResource("5_mview")]
+layout_mode = 2
+
+[node name="CodeInputWrapper" type="PanelContainer" parent="Margin/HBox/RightPanel" unique_id=1899118693]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_styles/panel = SubResource("StyleBoxFlat_bg_dark")
+
+[node name="VBox" type="VBoxContainer" parent="Margin/HBox/RightPanel/CodeInputWrapper" unique_id=308369298]
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="Margin/HBox/RightPanel/CodeInputWrapper/VBox" unique_id=1098322481]
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 5
+
+[node name="HeaderBox" type="HBoxContainer" parent="Margin/HBox/RightPanel/CodeInputWrapper/VBox/Margin" unique_id=547658216]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="Margin/HBox/RightPanel/CodeInputWrapper/VBox/Margin/HeaderBox" unique_id=1330414643]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Custom Assembly"
+vertical_alignment = 1
+
+[node name="UnsavedLabel" type="Label" parent="Margin/HBox/RightPanel/CodeInputWrapper/VBox/Margin/HeaderBox" unique_id=2001292733]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.4, 0.4, 1)
+theme_override_font_sizes/font_size = 12
+text = "(Changes not loaded)"
+
+[node name="LoadProgramBtn" type="Button" parent="Margin/HBox/RightPanel/CodeInputWrapper/VBox/Margin/HeaderBox" unique_id=1191017347]
+layout_mode = 2
+text = "Load Program"
+
+[node name="AsmCodeEdit" type="TextEdit" parent="Margin/HBox/RightPanel/CodeInputWrapper/VBox" unique_id=458501332]
+layout_mode = 2
+size_flags_vertical = 3
+text = "; Write Custom Assembly Here
+MOV RAX, 5
+ADD RAX, 10
+HALT
+"
+
+[node name="HelpWindow" parent="." unique_id=119410446 instance=ExtResource("7_help")]

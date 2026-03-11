@@ -1,0 +1,124 @@
+[gd_scene format=3 uid="uid://d3xk4e4xj6c7c"]
+
+[ext_resource type="Script" uid="uid://df5xikf8j8en6" path="res://ui/components/pipeline_view.gd" id="1_a2b3c"]
+
+[node name="PipelineView" type="Control" unique_id=2100292733]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_a2b3c")
+
+[node name="Panel" type="PanelContainer" parent="." unique_id=89738550]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBoxContainer" type="VBoxContainer" parent="Panel" unique_id=272788490]
+layout_mode = 2
+
+[node name="Header" type="Label" parent="Panel/VBoxContainer" unique_id=122042281]
+layout_mode = 2
+text = "Pipeline Stages"
+horizontal_alignment = 1
+
+[node name="StagesContainer" type="HBoxContainer" parent="Panel/VBoxContainer" unique_id=481979331]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 2
+alignment = 1
+
+[node name="FetchStage" type="PanelContainer" parent="Panel/VBoxContainer/StagesContainer" unique_id=1293893573]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="VBox" type="VBoxContainer" parent="Panel/VBoxContainer/StagesContainer/FetchStage" unique_id=2007387135]
+layout_mode = 2
+alignment = 1
+
+[node name="Title" type="Label" parent="Panel/VBoxContainer/StagesContainer/FetchStage/VBox" unique_id=2010419170]
+layout_mode = 2
+text = "FETCH"
+horizontal_alignment = 1
+
+[node name="Arrow1" type="Label" parent="Panel/VBoxContainer/StagesContainer" unique_id=1438038245]
+layout_mode = 2
+text = "→"
+vertical_alignment = 1
+
+[node name="DecodeStage" type="PanelContainer" parent="Panel/VBoxContainer/StagesContainer" unique_id=1732635437]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="VBox" type="VBoxContainer" parent="Panel/VBoxContainer/StagesContainer/DecodeStage" unique_id=1638669603]
+layout_mode = 2
+alignment = 1
+
+[node name="Title" type="Label" parent="Panel/VBoxContainer/StagesContainer/DecodeStage/VBox" unique_id=1867141534]
+layout_mode = 2
+text = "DECODE"
+horizontal_alignment = 1
+
+[node name="Arrow2" type="Label" parent="Panel/VBoxContainer/StagesContainer" unique_id=171617890]
+layout_mode = 2
+text = "→"
+vertical_alignment = 1
+
+[node name="ExecuteStage" type="PanelContainer" parent="Panel/VBoxContainer/StagesContainer" unique_id=1710728482]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="VBox" type="VBoxContainer" parent="Panel/VBoxContainer/StagesContainer/ExecuteStage" unique_id=710453742]
+layout_mode = 2
+alignment = 1
+
+[node name="Title" type="Label" parent="Panel/VBoxContainer/StagesContainer/ExecuteStage/VBox" unique_id=49835937]
+layout_mode = 2
+text = "EXEC"
+horizontal_alignment = 1
+
+[node name="Arrow3" type="Label" parent="Panel/VBoxContainer/StagesContainer" unique_id=1437133704]
+layout_mode = 2
+text = "→"
+vertical_alignment = 1
+
+[node name="MemoryStage" type="PanelContainer" parent="Panel/VBoxContainer/StagesContainer" unique_id=27823707]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="VBox" type="VBoxContainer" parent="Panel/VBoxContainer/StagesContainer/MemoryStage" unique_id=1187841110]
+layout_mode = 2
+alignment = 1
+
+[node name="Title" type="Label" parent="Panel/VBoxContainer/StagesContainer/MemoryStage/VBox" unique_id=911659825]
+layout_mode = 2
+text = "MEM"
+horizontal_alignment = 1
+
+[node name="Arrow4" type="Label" parent="Panel/VBoxContainer/StagesContainer" unique_id=10097270]
+layout_mode = 2
+text = "→"
+vertical_alignment = 1
+
+[node name="WritebackStage" type="PanelContainer" parent="Panel/VBoxContainer/StagesContainer" unique_id=1238706393]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="VBox" type="VBoxContainer" parent="Panel/VBoxContainer/StagesContainer/WritebackStage" unique_id=1226095720]
+layout_mode = 2
+alignment = 1
+
+[node name="Title" type="Label" parent="Panel/VBoxContainer/StagesContainer/WritebackStage/VBox" unique_id=1440228748]
+layout_mode = 2
+text = "WB"
+horizontal_alignment = 1
+
+[node name="StallLabel" type="Label" parent="Panel/VBoxContainer" unique_id=670014176]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.4, 0.4, 1)
+horizontal_alignment = 1

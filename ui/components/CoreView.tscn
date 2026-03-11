@@ -1,0 +1,72 @@
+[gd_scene format=3 uid="uid://core4e4xj6c7c"]
+
+[ext_resource type="Script" uid="uid://teght2ow3q65" path="res://ui/components/core_view.gd" id="1_cview"]
+[ext_resource type="PackedScene" uid="uid://c6xk4e4xj6c7c" path="res://ui/components/RegistersView.tscn" id="2_rview"]
+[ext_resource type="PackedScene" uid="uid://d3xk4e4xj6c7c" path="res://ui/components/PipelineView.tscn" id="3_pview"]
+[ext_resource type="PackedScene" uid="uid://bajpjc7oyyhgk" path="res://ui/components/BranchPredictorView.tscn" id="4_bview"]
+[ext_resource type="PackedScene" path="res://ui/components/CallStackView.tscn" id="5_sview"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bg_dark"]
+bg_color = Color(0.1, 0.1, 0.1, 0.85)
+
+[node name="CoreView" type="VBoxContainer" unique_id=1298943312]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 10
+script = ExtResource("1_cview")
+
+[node name="HeaderBox" type="HBoxContainer" parent="." unique_id=987654321]
+layout_mode = 2
+
+[node name="MetricsLabel" type="Label" parent="HeaderBox" unique_id=123456789]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.6, 0.8, 1, 1)
+theme_override_font_sizes/font_size = 18
+text = "CPU Metrics: N/A"
+
+[node name="TopBox" type="HBoxContainer" parent="." unique_id=449032521]
+layout_mode = 2
+size_flags_vertical = 3
+size_flags_stretch_ratio = 1.11
+theme_override_constants/separation = 10
+
+[node name="PipelineWrapper" type="PanelContainer" parent="TopBox" unique_id=1014140008]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("StyleBoxFlat_bg_dark")
+
+[node name="PipelineView" parent="TopBox/PipelineWrapper" unique_id=1890635265 instance=ExtResource("3_pview")]
+layout_mode = 2
+
+[node name="RegistersWrapper" type="PanelContainer" parent="TopBox" unique_id=992186365]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 0.3
+theme_override_styles/panel = SubResource("StyleBoxFlat_bg_dark")
+
+[node name="RegistersView" parent="TopBox/RegistersWrapper" unique_id=1166355396 instance=ExtResource("2_rview")]
+layout_mode = 2
+
+[node name="BranchPredictorWrapper" type="PanelContainer" parent="." unique_id=652876449]
+layout_mode = 2
+size_flags_vertical = 3
+size_flags_stretch_ratio = 0.58
+theme_override_styles/panel = SubResource("StyleBoxFlat_bg_dark")
+
+[node name="BranchPredictorView" parent="BranchPredictorWrapper" unique_id=2043612026 instance=ExtResource("4_bview")]
+layout_mode = 2
+
+[node name="CallStackWrapper" type="PanelContainer" parent="." unique_id=1381979750]
+layout_mode = 2
+size_flags_vertical = 3
+size_flags_stretch_ratio = 0.47
+theme_override_styles/panel = SubResource("StyleBoxFlat_bg_dark")
+
+[node name="CallStackView" parent="CallStackWrapper" unique_id=1454835230 instance=ExtResource("5_sview")]
+layout_mode = 2

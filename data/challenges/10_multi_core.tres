@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="Challenge" load_steps=3 format=3]
+[ext_resource type="Script" path="res://backend/challenge/challenge.gd" id="1_chall"]
+[ext_resource type="Resource" path="res://data/challenges/hidden/10_hidden_1.tres" id="2_ht"]
+[resource]
+script = ExtResource("1_chall")
+title = "10. Multi-Core Vector Math"
+description = "A massive 10-element array of numbers starts at 0x2000. Sum all the elements together and write the total into 0x2100 (8448 in decimal). A single core will EXCEED the max cycle limit, so you MUST split the work between [CPU0] and [CPU1]!"
+initial_memory = {
+8192: 1,
+8200: 2,
+8208: 3,
+8216: 4,
+8224: 5,
+8232: 6,
+8240: 7,
+8248: 8,
+8256: 9,
+8264: 10
+}
+initial_registers = {}
+target_memory = {
+8448: 55
+}
+target_registers = {}
+max_cycles = 160
+max_instructions = 40
+restricted_instructions = Array[String]([])
+restricted_cores = 2
+required_challenges = Array[String](["res://data/challenges/09_hash_map.tres"])
+hidden_tests = Array[Resource]([ExtResource("2_ht")])

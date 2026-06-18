@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="Challenge" load_steps=3 format=3]
+[ext_resource type="Script" path="res://backend/challenge/challenge.gd" id="1_chall"]
+[ext_resource type="Resource" path="res://data/challenges/hidden/11_hidden_1.tres" id="2_ht"]
+[resource]
+script = ExtResource("1_chall")
+title = "11. The Lonely Integer"
+description = "An array of numbers lives at 0x8000, terminated by a 0. Every number in the array appears exactly TWICE, except for ONE number which appears only once. Find that single unique number and store it in RAX. \n\nRESTRICTED: You are mathematically bound! You cannot use ADD, SUB, MUL, DIV, AND, or OR."
+initial_memory = {
+32768: 512,
+32776: 1024,
+32784: 512,
+32792: 24,
+32800: 24,
+32808: 99,
+32816: 1024,
+32824: 0
+}
+initial_registers = {}
+target_memory = {}
+target_registers = {
+"rax": 99
+}
+max_cycles = 1000
+max_instructions = 30
+restricted_instructions = Array[String](["ADD", "SUB", "MUL", "DIV", "AND", "OR", "INC", "DEC"])
+restricted_cores = 1
+required_challenges = Array[String](["res://data/challenges/10_multi_core.tres"])
+hidden_tests = Array[Resource]([ExtResource("2_ht")])

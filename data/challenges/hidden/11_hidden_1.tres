@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="ChallengeTest" load_steps=2 format=3]
+[ext_resource type="Script" path="res://backend/challenge/challenge_test.gd" id="1_ht"]
+[resource]
+script = ExtResource("1_ht")
+initial_memory = {
+32768: 88,
+32776: 77,
+32784: 66,
+32792: 55,
+32800: 77,
+32808: 88,
+32816: 66,
+32824: 0
+}
+initial_registers = {}
+target_memory = {}
+target_registers = {
+"rax": 55
+}

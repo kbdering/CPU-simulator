@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="Challenge" load_steps=3 format=3]
+[ext_resource type="Script" path="res://backend/challenge/challenge.gd" id="1_chall"]
+[ext_resource type="Resource" path="res://data/challenges/hidden/09_hidden_1.tres" id="2_ht"]
+[resource]
+script = ExtResource("1_chall")
+title = "09. Hash Map Lookup"
+description = "A linear-probed Map structure lives at memory 0x4000. It is an array of pairs: [Key (8 bytes), Value (8 bytes)]. Traverse the Map until you find the Key matching the value stored in RAX. Write that Key's Value into RCX. The map is guaranteed to be terminated by a [0, 0] pair."
+initial_memory = {
+16384: 11,
+16392: 100,
+16400: 22,
+16408: 200,
+16416: 99,
+16424: 900,
+16432: 0,
+16440: 0
+}
+initial_registers = {
+"rax": 99
+}
+target_memory = {}
+target_registers = {
+"rcx": 900
+}
+max_cycles = 600
+max_instructions = 30
+restricted_instructions = Array[String]([])
+restricted_cores = 1
+required_challenges = Array[String](["res://data/challenges/08_basic_encryption.tres"])
+hidden_tests = Array[Resource]([ExtResource("2_ht")])

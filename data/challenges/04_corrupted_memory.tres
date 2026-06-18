@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="Challenge" load_steps=3 format=3]
+[ext_resource type="Script" path="res://backend/challenge/challenge.gd" id="1_chall"]
+[ext_resource type="Resource" path="res://data/challenges/hidden/04_hidden_1.tres" id="2_ht"]
+[resource]
+script = ExtResource("1_chall")
+title = "04. Corrupted Memory"
+description = "Memory from 0x5000 to 0x5028 (6 elements) contains important system readings. However, the sensors partially failed and some readings are corrupted! Corrupted readings contain the integer -1. Traverse the array, SUM all the valid readings, and leave the final amount in RAX."
+initial_memory = {
+20480: 15,
+20488: -1,
+20496: 25,
+20504: 10,
+20512: -1,
+20520: 50
+}
+initial_registers = {}
+target_memory = {}
+target_registers = {
+"rax": 100
+}
+max_cycles = 500
+max_instructions = 25
+restricted_instructions = Array[String]([])
+restricted_cores = 1
+required_challenges = Array[String](["res://data/challenges/03_conditional_logic.tres"])
+hidden_tests = Array[Resource]([ExtResource("2_ht")])

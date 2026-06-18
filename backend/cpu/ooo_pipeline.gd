@@ -202,12 +202,12 @@ func _stage_commit(cycle: int) -> void:
 		var entry = rob.entries[commit_idx]
 		var uop = entry["uop"]
 		
-		if entry["is_store"] and not entry["commit_started"]:
+		if entry["is_store"] and not uop.is_locked and not entry["commit_started"]:
 			var lat = memory_bus.request_write_sized(core_id, entry["store_addr"], entry["store_val"], uop.data_size, cycle)
 			entry["commit_started"] = true
 			if lat > 1:
 				stall(lat - 1, "Cache Miss: Store Penalty")
-				return 
+				return
 		
 		if entry["dest_reg"] != "":
 			registers.write_register(entry["dest_reg"], entry["value"])
@@ -222,6 +222,120 @@ func _stage_commit(cycle: int) -> void:
 			registers.sf = entry["sf"]
 			registers.of = entry["of"]
 			registers.cf = entry.get("cf", registers.cf)
+			
+		# ---- LOCK prefix: atomic read-modify-write at commit ----
+		if uop.is_locked and not entry.get("lock_committed", false):
+			entry["lock_committed"] = true
+			var lock_addr = uop.dest_op.int_val if uop.dest_op.type == Decoder.OperandType.MEMORY_ADDRESS else \
+							registers.read_register(uop.dest_op.value)
+			var d_size = uop.data_size
+			
+			if uop.opcode == Decoder.Opcode.CMPXCHG:
+				var lock_lat = memory_bus.request_lock(core_id, lock_addr)
+				var read_res = memory_bus.request_read_sized(core_id, lock_addr, d_size, cycle)
+				var mem_val = read_res["data"]
+				var rax_val = registers.read_register("RAX")
+				var total_lat = lock_lat + read_res["latency"]
+				
+				var cmp_result = 0
+				if mem_val == rax_val:
+					# Success: Write entry["src_operand"] to memory
+					var w_lat = memory_bus.request_write_sized(core_id, lock_addr, entry.get("src_operand", 0), d_size, cycle)
+					total_lat += w_lat
+					var f = registers.get_flags_update("CMP", 0, rax_val, mem_val) # zf=1
+					registers.zf = f["zf"]; registers.sf = f["sf"]
+				else:
+					# Failure: Load mem_val into RAX
+					registers.write_register("rax", mem_val)
+					var f = registers.get_flags_update("CMP", rax_val - mem_val, rax_val, mem_val) # zf=0
+					registers.zf = f["zf"]; registers.sf = f["sf"]
+					cmp_result = -1
+					
+				var f = { "zf": cmp_result == 0, "sf": false }
+				var flush_needed = false
+				
+				if entry.get("has_flags", false):
+					if entry.get("zf", false) != f["zf"] or entry.get("sf", false) != f["sf"]:
+						flush_needed = true
+					# Also update architectural registers
+					registers.zf = f["zf"]
+					registers.sf = f["sf"]
+				else:
+					flush_needed = true
+					registers.zf = f["zf"]
+					registers.sf = f["sf"]
+				
+				if entry.get("has_flags", false):
+					registers.zf = f["zf"]
+					registers.sf = f["sf"]
+					if entry.get("zf", false) != f["zf"] or entry.get("sf", false) != f["sf"]:
+						flush_needed = true
+				else:
+					flush_needed = true
+					
+				if flush_needed:
+					_flush_machine(true)
+					registers.rip = entry["rip"] + 8
+				
+				if total_lat > 1:
+					stall(total_lat - 1, "Bus Lock: CMPXCHG Penalty")
+					return
+					
+				memory_bus.release_lock(core_id)
+				
+			else:
+				var lock_lat = memory_bus.request_lock(core_id, lock_addr)
+				var read_res = memory_bus.request_read_sized(core_id, lock_addr, d_size, cycle)
+				var mem_val = read_res["data"]
+				var total_lat = lock_lat + read_res["latency"]
+				
+				var result = 0
+				var update_flags = false
+				match uop.opcode:
+					Decoder.Opcode.ADD:
+						result = mem_val + entry.get("src_operand", 0)
+						print("LOCK ADD: mem_val=%d, src_operand=%d, result=%d" % [mem_val, entry.get("src_operand", 0), result])
+						update_flags = true
+					Decoder.Opcode.SUB:
+						result = mem_val - entry.get("src_operand", 0)
+						update_flags = true
+					Decoder.Opcode.AND:
+						result = mem_val & entry.get("src_operand", 0)
+						update_flags = true
+					Decoder.Opcode.OR:
+						result = mem_val | entry.get("src_operand", 0)
+						update_flags = true
+					Decoder.Opcode.XOR:
+						result = mem_val ^ entry.get("src_operand", 0)
+						update_flags = true
+					Decoder.Opcode.INC:
+						result = mem_val + 1
+						print("LOCK INC: mem_val=%d, result=%d" % [mem_val, result])
+						update_flags = true
+					Decoder.Opcode.DEC:
+						result = mem_val - 1
+						update_flags = true
+						
+				var w_lat = memory_bus.request_write_sized(core_id, lock_addr, result, d_size, cycle)
+				total_lat += w_lat
+				
+				if update_flags:
+					var op_name = Decoder.Opcode.find_key(uop.opcode)
+					var f = registers.get_flags_update(op_name, result, entry["value"], mem_val)
+					if entry.get("has_flags", false):
+						registers.zf = f["zf"]
+						registers.sf = f["sf"]
+						if entry.get("zf", false) != f["zf"] or entry.get("sf", false) != f["sf"]:
+							_flush_machine(true)
+							registers.rip = entry["rip"] + 8
+							
+				if total_lat > 1:
+					stall(total_lat - 1, "Bus Lock: RMW Penalty")
+					return
+					
+				memory_bus.release_lock(core_id)
+		# ---------------------------------------------------------
+
 		
 		if uop.opcode in [Decoder.Opcode.JE, Decoder.Opcode.JNE, Decoder.Opcode.JG, Decoder.Opcode.JL, Decoder.Opcode.JGE, Decoder.Opcode.JLE, Decoder.Opcode.JA, Decoder.Opcode.JB, Decoder.Opcode.JAE, Decoder.Opcode.JBE, Decoder.Opcode.JMP, Decoder.Opcode.CALL, Decoder.Opcode.RET]:
 			if entry.has("actual_branch_result"):
@@ -305,6 +419,7 @@ func _stage_writeback(cycle: int) -> void:
 			
 			entry["value"] = value
 			entry["secondary_value"] = secondary_val
+			entry["src_operand"] = exe["src_operand"]
 			entry["is_store"] = is_store
 			entry["store_addr"] = store_addr
 			entry["store_val"] = store_val
@@ -331,7 +446,7 @@ func _stage_execute(cycle: int) -> void:
 		if is_executing: continue
 		
 		var uop = r["uop"]
-		var latency = 1
+		var latency = Decoder.get_execution_latency(uop.opcode)
 		var result = 0
 		var branch_taken = false
 		var branch_target = 0
@@ -367,10 +482,8 @@ func _stage_execute(cycle: int) -> void:
 					update_flags = true
 				Decoder.Opcode.IMUL: 
 					result = r["Vj"] * r["Vk"]
-					latency = 3
 				Decoder.Opcode.IDIV: 
 					result = r["Vk"] / r["Vj"] if r["Vj"] != 0 else 0
-					latency = 10
 				Decoder.Opcode.CMOVE, Decoder.Opcode.CMOVNE, Decoder.Opcode.CMOVG, Decoder.Opcode.CMOVL:
 					var cond = false
 					var f_flags = r.get("Vl", 0) 
@@ -459,6 +572,7 @@ func _stage_execute(cycle: int) -> void:
 			latency = 1
 			
 		elif r["type"] == ReservationStations.RSType.LOAD or r["type"] == ReservationStations.RSType.STORE:
+			latency += 1 # AGU Calculation Latency
 			if uop.opcode in [Decoder.Opcode.PUSH, Decoder.Opcode.POP, Decoder.Opcode.CALL, Decoder.Opcode.RET]:
 				pass
 			else:
@@ -492,12 +606,12 @@ func _stage_execute(cycle: int) -> void:
 				var loaded_data = 0
 				if conflict["status"] == "FORWARD":
 					loaded_data = conflict["value"]
-					latency = 1
+					latency += 1 # Forwarding latency
 				elif conflict["status"] == "STALL":
 					continue
 				else:
 					var res = memory_bus.request_read_sized(core_id, mem_addr, uop.data_size, cycle)
-					latency = res["latency"]
+					latency += res["latency"] # Add cache latency to AGU latency
 					loaded_data = res["data"]
 				
 				if uop.opcode == Decoder.Opcode.POP:
@@ -551,6 +665,11 @@ func _stage_execute(cycle: int) -> void:
 				pred_taken_at_issue = entry["branch_prediction"]["taken"]
 			branch_predictor.update(r["rip"], branch_taken, branch_target, pred_taken_at_issue)
 			
+		if uop.is_locked:
+			latency += 15 # Atomic bus lock overhead
+			
+		var src_op = r["Vj"]
+			
 		executing_units.append({
 			"rs_node": r,
 			"cycles_remaining": latency,
@@ -559,6 +678,7 @@ func _stage_execute(cycle: int) -> void:
 			"secondary_result": secondary_result,
 			"branch_taken": branch_taken,
 			"branch_target": branch_target,
+			"src_operand": src_op,
 			"is_store": (r["type"] == ReservationStations.RSType.STORE),
 			"store_addr": mem_addr,
 			"store_val": r["Vj"] if uop.opcode != Decoder.Opcode.CALL else (r["rip"] + 8)
@@ -570,6 +690,11 @@ func _stage_issue(cycle: int) -> void:
 	
 	while issued < max_issue_width and not instruction_queue.is_empty():
 		var slot = instruction_queue[0]
+		
+		if slot.has("decode_cycles_remaining") and slot["decode_cycles_remaining"] > 0:
+			slot["decode_cycles_remaining"] -= 1
+			break # Wait until decode is finished
+			
 		var uop = slot["uop"]
 		var rip = slot["rip"]
 		
@@ -607,6 +732,13 @@ func _stage_issue(cycle: int) -> void:
 		var ql_sec = false
 		var ql_ver = -1
 		
+		if uop.is_locked:
+			print("LOCK ISSUE: dest=%s, src1=%s, src2=%s" % [
+				uop.dest_op.value if uop.dest_op else "null",
+				uop.src_op1.value if uop.src_op1 else "null",
+				uop.src_op2.value if uop.src_op2 else "null"
+			])
+		
 		var mem_op = null
 		if rs_type == ReservationStations.RSType.LOAD:
 			if uop.src_op1 and uop.src_op1.type in [Decoder.OperandType.MEMORY_REGISTER_INDIRECT, Decoder.OperandType.MEMORY_ADDRESS]:
@@ -621,13 +753,20 @@ func _stage_issue(cycle: int) -> void:
 				vj = uop.src_op1.int_val
 			elif uop.src_op1.type == Decoder.OperandType.REGISTER:
 				var alias = rat.get_alias(Registers.get_canonical_name(uop.src_op1.value))
-				if alias["idx"] != -1 and rob.entries[alias["idx"]]["version"] == alias["version"] and rob.entries[alias["idx"]]["valid"]:
+				var is_valid = (alias["idx"] != -1 and rob.entries[alias["idx"]]["version"] == alias["version"] and rob.entries[alias["idx"]]["valid"])
+				if uop.is_locked:
+					print("LOCK ISSUE: src1=%s, alias=%s, valid=%s" % [uop.src_op1.value, alias, is_valid])
+					
+				if is_valid:
 					if rob.entries[alias["idx"]]["ready"]:
 						vj = rob.entries[alias["idx"]][ "secondary_value" if alias["sec"] else "value"]
+						if uop.is_locked: print("LOCK ISSUE: read vj=%d from ready ROB entry" % vj)
 					else:
 						qj = alias["idx"]; qj_sec = alias["sec"]; qj_ver = alias["version"]
+						if uop.is_locked: print("LOCK ISSUE: waiting on qj=%d" % qj)
 				else:
 					vj = registers.read_register(uop.src_op1.value)
+					if uop.is_locked: print("LOCK ISSUE: read vj=%d from arch register" % vj)
 		elif uop.dest_op and uop.dest_op.type == Decoder.OperandType.REGISTER and uop.opcode not in [Decoder.Opcode.MOV, Decoder.Opcode.MOVZX, Decoder.Opcode.MOVSX]:
 			var alias = rat.get_alias(Registers.get_canonical_name(uop.dest_op.value))
 			if alias["idx"] != -1 and rob.entries[alias["idx"]]["version"] == alias["version"] and rob.entries[alias["idx"]]["valid"]:
@@ -639,17 +778,22 @@ func _stage_issue(cycle: int) -> void:
 				vj = registers.read_register(uop.dest_op.value)
 					
 		if uop.src_op2:
+			var target_is_vj = (uop.src_op1 and uop.src_op1.type in [Decoder.OperandType.MEMORY_ADDRESS, Decoder.OperandType.MEMORY_REGISTER_INDIRECT])
 			if uop.src_op2.type == Decoder.OperandType.IMMEDIATE:
-				vk = uop.src_op2.int_val
+				if target_is_vj: vj = uop.src_op2.int_val
+				else: vk = uop.src_op2.int_val
 			elif uop.src_op2.type == Decoder.OperandType.REGISTER:
 				var alias = rat.get_alias(Registers.get_canonical_name(uop.src_op2.value))
 				if alias["idx"] != -1 and rob.entries[alias["idx"]]["version"] == alias["version"] and rob.entries[alias["idx"]]["valid"]:
 					if rob.entries[alias["idx"]]["ready"]:
-						vk = rob.entries[alias["idx"]][ "secondary_value" if alias["sec"] else "value"]
+						if target_is_vj: vj = rob.entries[alias["idx"]][ "secondary_value" if alias["sec"] else "value"]
+						else: vk = rob.entries[alias["idx"]][ "secondary_value" if alias["sec"] else "value"]
 					else:
-						qk = alias["idx"]; qk_sec = alias["sec"]; qk_ver = alias["version"]
+						if target_is_vj: qj = alias["idx"]; qj_sec = alias["sec"]; qj_ver = alias["version"]
+						else: qk = alias["idx"]; qk_sec = alias["sec"]; qk_ver = alias["version"]
 				else:
-					vk = registers.read_register(uop.src_op2.value)
+					if target_is_vj: vj = registers.read_register(uop.src_op2.value)
+					else: vk = registers.read_register(uop.src_op2.value)
 					
 		if mem_op:
 			mem_A = mem_op.int_val if mem_op.type == Decoder.OperandType.MEMORY_ADDRESS else mem_op.reg_offset
@@ -712,7 +856,7 @@ func _stage_issue(cycle: int) -> void:
 			
 			success = rs.issue(ReservationStations.RSType.BRANCH, op_name, uop, vj, vk, 0, qj, qk, -1, rob_idx, 0, rip, qj_sec, qk_sec, false, qj_ver, qk_ver, -1)
 		else:
-			var produces_flags = uop.opcode in [Decoder.Opcode.ADD, Decoder.Opcode.SUB, Decoder.Opcode.CMP, Decoder.Opcode.INC, Decoder.Opcode.DEC, Decoder.Opcode.AND, Decoder.Opcode.OR, Decoder.Opcode.XOR, Decoder.Opcode.TEST, Decoder.Opcode.BT, Decoder.Opcode.BTS, Decoder.Opcode.BTR, Decoder.Opcode.SAR, Decoder.Opcode.SAL, Decoder.Opcode.SHL, Decoder.Opcode.SHR]
+			var produces_flags = uop.opcode in [Decoder.Opcode.ADD, Decoder.Opcode.SUB, Decoder.Opcode.CMP, Decoder.Opcode.INC, Decoder.Opcode.DEC, Decoder.Opcode.AND, Decoder.Opcode.OR, Decoder.Opcode.XOR, Decoder.Opcode.TEST, Decoder.Opcode.BT, Decoder.Opcode.BTS, Decoder.Opcode.BTR, Decoder.Opcode.SAR, Decoder.Opcode.SAL, Decoder.Opcode.SHL, Decoder.Opcode.SHR, Decoder.Opcode.CMPXCHG]
 			if rs_type == ReservationStations.RSType.BRANCH and uop.opcode != Decoder.Opcode.JMP:
 				var f_alias = rat.get_alias("flags")
 				if f_alias["idx"] != -1 and rob.entries[f_alias["idx"]]["version"] == f_alias["version"] and rob.entries[f_alias["idx"]]["valid"]:
@@ -815,7 +959,8 @@ func _stage_fetch(cycle: int) -> void:
 				"rip": rip,
 				"uop": decoded_uop,
 				"predicted_taken": prediction.duplicate(), 
-				"speculative": branch_in_flight
+				"speculative": branch_in_flight,
+				"decode_cycles_remaining": decoder.call("get_decode_latency", decoded_uop)
 			})
 			fetched += 1
 			
@@ -850,13 +995,17 @@ func _emit_state() -> void:
 	var display_reason = stall_reason
 	if display_reason == "":
 		for exe in executing_units:
-			if exe.has("total_latency") and exe["total_latency"] > 1 and exe["rs_node"]["type"] == ReservationStations.RSType.LOAD:
+			if exe.has("total_latency") and exe["total_latency"] > 1:
 				var uop = exe["rs_node"]["uop"]
-				if uop.opcode in [Decoder.Opcode.POP, Decoder.Opcode.RET]:
-					display_reason = "Cache Miss: Stack Read Penalty (%d cycles)" % exe["total_latency"]
-				else:
-					display_reason = "Cache Miss: Memory Load Penalty (%d cycles)" % exe["total_latency"]
-				break
+				if exe["rs_node"]["type"] == ReservationStations.RSType.LOAD:
+					if uop.opcode in [Decoder.Opcode.POP, Decoder.Opcode.RET]:
+						display_reason = "Cache Miss: Stack Read Penalty (%d cycles)" % exe["total_latency"]
+					else:
+						display_reason = "Cache Miss: Memory Load Penalty (%d cycles)" % exe["total_latency"]
+					break
+				elif exe["rs_node"]["type"] == ReservationStations.RSType.ALU or exe["rs_node"]["type"] == ReservationStations.RSType.STORE:
+					display_reason = "Execution Latency: %s (%d cycles)" % [uop.original_text, exe["total_latency"]]
+					break
 				
 	var state = {
 		"FETCH_QUEUE": [],

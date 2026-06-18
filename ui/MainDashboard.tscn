@@ -4,6 +4,8 @@
 [ext_resource type="Texture2D" uid="uid://ctl6g2amxgg01" path="res://ui/cpu_bg.png" id="2_bgtex"]
 [ext_resource type="PackedScene" uid="uid://cbjpjc7oyyhgk" path="res://ui/components/MemoryHierarchyView.tscn" id="5_mview"]
 [ext_resource type="PackedScene" uid="uid://c5xk404xj6c7c" path="res://ui/components/HelpWindow.tscn" id="7_help"]
+[ext_resource type="PackedScene" path="res://ui/components/challenge/ChallengeSelectScreen.tscn" id="8_csel"]
+[ext_resource type="PackedScene" path="res://ui/components/challenge/LeaderboardUI.tscn" id="9_ld"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bg_dark"]
 bg_color = Color(0.1, 0.1, 0.1, 0.85)
@@ -115,6 +117,14 @@ layout_mode = 2
 layout_mode = 2
 text = "Help / Examples"
 
+[node name="ChallengesBtn" type="Button" parent="Margin/HBox/LeftPanel/ControlsPanel/Margin/HBox"]
+layout_mode = 2
+text = "Challenge Mode"
+
+[node name="CreditsBtn" type="Button" parent="Margin/HBox/LeftPanel/ControlsPanel/Margin/HBox"]
+layout_mode = 2
+text = "Credits"
+
 [node name="CoresBoxContainer" type="HBoxContainer" parent="Margin/HBox/LeftPanel" unique_id=1386540050]
 layout_mode = 2
 size_flags_vertical = 3
@@ -169,6 +179,27 @@ text = "(Changes not loaded)"
 layout_mode = 2
 text = "Load Program"
 
+[node name="SubmitBtn" type="Button" parent="Margin/HBox/RightPanel/CodeInputWrapper/VBox/Margin/HeaderBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.2, 0.9, 0.2, 1)
+text = "Submit Solution"
+visible = false
+
+[node name="ChallengeDescMargin" type="MarginContainer" parent="Margin/HBox/RightPanel/CodeInputWrapper/VBox"]
+visible = false
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 10
+
+[node name="ChallengeDesc" type="RichTextLabel" parent="Margin/HBox/RightPanel/CodeInputWrapper/VBox/ChallengeDescMargin"]
+layout_mode = 2
+theme_override_colors/default_color = Color(0.7, 0.7, 0.7, 1)
+theme_override_font_sizes/normal_font_size = 20
+bbcode_enabled = true
+text = "Challenge Description Here"
+fit_content = true
+
 [node name="AsmCodeEdit" type="TextEdit" parent="Margin/HBox/RightPanel/CodeInputWrapper/VBox" unique_id=458501332]
 layout_mode = 2
 size_flags_vertical = 3
@@ -179,3 +210,33 @@ HALT
 "
 
 [node name="HelpWindow" parent="." unique_id=119410446 instance=ExtResource("7_help")]
+
+[node name="ChallengeSelectScreen" parent="." instance=ExtResource("8_csel")]
+
+[node name="LeaderboardUI" parent="." instance=ExtResource("9_ld")]
+
+[node name="ResultDialog" type="AcceptDialog" parent="."]
+title = "Validation Result"
+dialog_text = ""
+
+[node name="CreditsDialog" type="AcceptDialog" parent="."]
+title = "Credits"
+dialog_text = "CPU Simulator
+
+Author: Perfluencer (Jakub Dering)
+Contact: kuba@perfluencer.pl"
+
+[node name="WelcomeDialog" type="AcceptDialog" parent="."]
+title = "Welcome to CPU Simulator!"
+dialog_text = "Welcome to the latest version!
+
+NEW FEATURES:
+- Challenge Mode: Test your assembly skills across 17 unique puzzles!
+- Atomic Instructions: Support for the LOCK prefix and atomic RMW operations.
+- Realistic Latencies: Added Decode and AGU latencies for realistic timing constraints.
+- Progression System: Unlock new challenges by completing prerequisites.
+- Hidden Tests: Ensure your code generalizes against hidden validation cases.
+- Syntax Highlighting: Live error reporting for unsupported syntax.
+
+Good luck and happy hacking!"
+

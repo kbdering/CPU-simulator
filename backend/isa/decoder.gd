@@ -51,8 +51,26 @@ enum Opcode {
 	BT = 44,
 	BTS = 45,
 	BTR = 46,
+	CMPXCHG = 47,
 	HALT = 99
 }
+
+static func get_execution_latency(opcode: int) -> int:
+	match opcode:
+		Opcode.IDIV, Opcode.DIV:
+			return 12
+		Opcode.IMUL, Opcode.MUL:
+			return 3
+		Opcode.CALL, Opcode.RET:
+			return 2
+		Opcode.PUSH, Opcode.POP:
+			return 2
+		Opcode.XCHG, Opcode.CMPXCHG:
+			return 3
+		Opcode.JMP, Opcode.JE, Opcode.JNE, Opcode.JG, Opcode.JL, Opcode.JGE, Opcode.JLE, Opcode.JA, Opcode.JB, Opcode.JAE, Opcode.JBE:
+			return 1
+		_:
+			return 1
 
 enum OperandType {
 	NONE,
@@ -83,6 +101,8 @@ class MicroOperation:
 	var dest_op: MicroOperand = null
 	var data_size: int = 8 # Default to 64-bit (8 bytes)
 	var original_text: String = ""
+	var error_message: String = ""
+	var is_locked: bool = false # LOCK prefix: atomic read-modify-write
 	
 	func _init(text: String):
 		original_text = text
@@ -94,6 +114,11 @@ func decode(instruction_text: String) -> MicroOperation:
 	if instruction_text == "" or instruction_text.begins_with(";"):
 		return uop
 		
+	# Handle LOCK prefix
+	if instruction_text.begins_with("LOCK "):
+		uop.is_locked = true
+		instruction_text = instruction_text.substr(5).strip_edges()
+	
 	var parts = instruction_text.split(" ", false, 1)
 	if parts.size() == 0:
 		return uop
@@ -103,20 +128,23 @@ func decode(instruction_text: String) -> MicroOperation:
 	if parts.size() > 1:
 		args_str = parts[1]
 	
-	# Detect and remove size directives: BYTE, WORD, DWORD, QWORD
+	# Detect and remove size directives: QWORD, DWORD, WORD, BYTE (Order matters!)
 	var upper_args = args_str.to_upper()
-	if "BYTE " in upper_args:
-		uop.data_size = 1
-		args_str = args_str.replace("BYTE ", "").replace("BYTE", "")
-	elif "WORD " in upper_args:
-		uop.data_size = 2
-		args_str = args_str.replace("WORD ", "").replace("WORD", "")
-	elif "DWORD " in upper_args:
-		uop.data_size = 4
-		args_str = args_str.replace("DWORD ", "").replace("DWORD", "")
-	elif "QWORD " in upper_args:
+	if "QWORD" in upper_args:
 		uop.data_size = 8
-		args_str = args_str.replace("QWORD ", "").replace("QWORD", "")
+		args_str = args_str.replace("QWORD", "")
+	elif "DWORD" in upper_args:
+		uop.data_size = 4
+		args_str = args_str.replace("DWORD", "")
+	elif "WORD" in upper_args:
+		uop.data_size = 2
+		args_str = args_str.replace("WORD", "")
+	elif "BYTE" in upper_args:
+		uop.data_size = 1
+		args_str = args_str.replace("BYTE", "")
+	
+	# Strip "PTR" keyword commonly used in Intel syntax
+	args_str = args_str.replace("PTR", "")
 		
 	var args = args_str.split(",")
 	for i in range(args.size()):
@@ -129,6 +157,22 @@ func decode(instruction_text: String) -> MicroOperation:
 			if size != 0:
 				uop.data_size = size
 				break
+				
+	var needed_args = 0
+	if mnemonic in ["MOV", "MOVZX", "MOVSX", "ADD", "SUB", "CMP", "MUL", "IMUL", "DIV", "IDIV", "AND", "OR", "XOR", "SHL", "SHR", "SAR", "SAL", "LEA", "TEST", "XCHG", "CMOVE", "CMOVNE", "CMOVG", "CMOVL", "CMOVZ", "CMOVNZ", "CMOVNLE", "CMOVNGE", "BT", "BTS", "BTR", "CMPXCHG"]:
+		needed_args = 2
+	elif mnemonic in ["INC", "DEC", "NEG", "NOT", "PUSH", "POP", "CALL", "JMP", "JE", "JZ", "JNE", "JNZ", "JG", "JNLE", "JL", "JNGE", "JGE", "JNL", "JLE", "JNG", "JA", "JNBE", "JB", "JNAE", "JAE", "JNB", "JBE", "JNA"]:
+		needed_args = 1
+	elif mnemonic in ["RET", "HALT", "NOP"]:
+		needed_args = 0
+	else:
+		uop.error_message = "Unknown instruction: " + mnemonic
+		return uop
+		
+	var actual_args = 0 if args_str == "" else args.size()
+	if actual_args < needed_args:
+		uop.error_message = mnemonic + " requires " + str(needed_args) + " operands."
+		return uop
 	
 	match mnemonic:
 		"MOV":
@@ -308,6 +352,15 @@ func decode(instruction_text: String) -> MicroOperation:
 			uop.src_op1 = _parse_operand(args[0])
 			uop.src_op2 = _parse_operand(args[1])
 			uop.dest_op = _parse_operand(args[0])
+			# XCHG with a memory operand always implies LOCK (x86 behavior)
+			if uop.src_op1.type in [OperandType.MEMORY_ADDRESS, OperandType.MEMORY_REGISTER_INDIRECT] or \
+			   uop.src_op2.type in [OperandType.MEMORY_ADDRESS, OperandType.MEMORY_REGISTER_INDIRECT]:
+				uop.is_locked = true
+		"CMPXCHG":
+			uop.opcode = Opcode.CMPXCHG
+			uop.src_op1 = _parse_operand(args[0]) # dest/memory operand
+			uop.src_op2 = _parse_operand(args[1]) # source register
+			uop.dest_op = _parse_operand(args[0])
 		"PUSH":
 			uop.opcode = Opcode.PUSH
 			uop.src_op1 = _parse_operand(args[0])
@@ -324,7 +377,8 @@ func decode(instruction_text: String) -> MicroOperation:
 		"NOP":
 			uop.opcode = Opcode.NOP
 		_:
-			push_error("Unknown instruction mnemonic: ", mnemonic)
+			uop.error_message = "Unknown instruction mnemonic: " + mnemonic
+			push_warning("Unknown instruction mnemonic: " + mnemonic)
 			
 	return uop
 
@@ -356,7 +410,7 @@ func _parse_int_str(s: String) -> int:
 		
 	var val = 0
 	if check.begins_with("0X"):
-		val = check.hex_to_int()
+		val = check.replace("0X", "0x").hex_to_int()
 	elif check.begins_with("0B"):
 		var bin_part = check.substr(2)
 		for i in range(bin_part.length()):
@@ -370,10 +424,13 @@ func _parse_int_str(s: String) -> int:
 
 func _parse_operand(op_str: String) -> MicroOperand:
 	op_str = op_str.strip_edges()
-	if op_str.begins_with("[") and op_str.ends_with("]"):
-		var inner = op_str.substr(1, op_str.length() - 2).strip_edges()
+	if op_str.contains("[") and op_str.ends_with("]"):
+		var open_bracket = op_str.find("[")
+		var inner = op_str.substr(open_bracket + 1, op_str.length() - open_bracket - 2).replace(" ", "").strip_edges()
 		
-		if _is_int_str(inner):
+		var is_complex = inner.contains("+") or inner.contains("*") or (inner.contains("-") and not inner.begins_with("-"))
+		
+		if not is_complex and _is_int_str(inner):
 			var val = _parse_int_str(inner)
 			var op = MicroOperand.new(OperandType.MEMORY_ADDRESS, inner)
 			op.int_val = val
@@ -429,3 +486,29 @@ func _get_register_size(reg_name: String) -> int:
 	if name in ["al", "ah", "bl", "bh", "cl", "ch", "dl", "dh", "sil", "dil", "bpl", "spl", "r8b", "r9b", "r10b", "r11b", "r12b", "r13b", "r14b", "r15b"]:
 		return 1
 	return 0 # Not a register or unknown size
+
+func get_decode_latency(uop: MicroOperation) -> int:
+	var base_latency = 1
+	
+	# Complex instructions take longer to decode
+	if uop.is_locked:
+		base_latency += 1 # LOCK prefix penalty
+		
+	# Memory addressing complexity
+	var mem_ops = []
+	if uop.src_op1 and uop.src_op1.type == OperandType.MEMORY_REGISTER_INDIRECT: mem_ops.append(uop.src_op1)
+	if uop.src_op2 and uop.src_op2.type == OperandType.MEMORY_REGISTER_INDIRECT: mem_ops.append(uop.src_op2)
+	if uop.dest_op and uop.dest_op.type == OperandType.MEMORY_REGISTER_INDIRECT: mem_ops.append(uop.dest_op)
+	
+	for op in mem_ops:
+		if op.index_reg != "" or op.reg_offset != 0 or op.scale > 1:
+			base_latency += 1 # Complex SIB / Displacement penalty
+			break # Only penalize once per instruction
+			
+	# Instruction type complexities
+	if uop.opcode in [Opcode.IMUL, Opcode.IDIV, Opcode.MUL, Opcode.DIV]:
+		base_latency += 1
+	elif uop.opcode in [Opcode.CALL, Opcode.RET, Opcode.PUSH, Opcode.POP]:
+		base_latency += 1 # Stack operations need micro-ops to modify RSP
+		
+	return base_latency

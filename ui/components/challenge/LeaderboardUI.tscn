@@ -1,0 +1,72 @@
+[gd_scene format=3 uid="uid://ldboard01"]
+
+[ext_resource type="Script" path="res://ui/components/challenge/leaderboard_ui.gd" id="1_ld"]
+
+[node name="LeaderboardUI" type="Window"]
+title = "Leaderboard - High Scores"
+initial_position = 2
+size = Vector2i(400, 300)
+visible = false
+exclusive = true
+script = ExtResource("1_ld")
+
+[node name="Panel" type="PanelContainer" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Margin" type="MarginContainer" parent="Panel"]
+layout_mode = 2
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 20
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 20
+
+[node name="VBox" type="VBoxContainer" parent="Panel/Margin"]
+layout_mode = 2
+alignment = 1
+
+[node name="TitleLabel" type="Label" parent="Panel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Best Scores"
+horizontal_alignment = 1
+
+[node name="HSeparator" type="HSeparator" parent="Panel/Margin/VBox"]
+layout_mode = 2
+
+[node name="Grid" type="GridContainer" parent="Panel/Margin/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+columns = 2
+
+[node name="L1" type="Label" parent="Panel/Margin/VBox/Grid"]
+layout_mode = 2
+text = "Cycles:"
+
+[node name="CyclesVal" type="Label" parent="Panel/Margin/VBox/Grid"]
+layout_mode = 2
+text = "0"
+horizontal_alignment = 2
+
+[node name="L2" type="Label" parent="Panel/Margin/VBox/Grid"]
+layout_mode = 2
+text = "Inst Executed:"
+
+[node name="InstExecVal" type="Label" parent="Panel/Margin/VBox/Grid"]
+layout_mode = 2
+text = "0"
+horizontal_alignment = 2
+
+[node name="L3" type="Label" parent="Panel/Margin/VBox/Grid"]
+layout_mode = 2
+text = "Inst Used:"
+
+[node name="InstUsedVal" type="Label" parent="Panel/Margin/VBox/Grid"]
+layout_mode = 2
+text = "0"
+horizontal_alignment = 2
+
+[node name="CloseBtn" type="Button" parent="Panel/Margin/VBox"]
+layout_mode = 2
+text = "Close"

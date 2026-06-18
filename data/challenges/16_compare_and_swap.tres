@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="Challenge" load_steps=3 format=3]
+[ext_resource type="Script" path="res://backend/challenge/challenge.gd" id="1_chall"]
+[ext_resource type="Resource" path="res://data/challenges/hidden/16_hidden_1.tres" id="2_ht"]
+[resource]
+script = ExtResource("1_chall")
+title = "16. Compare-and-Swap"
+description = "Implement a compare-and-swap (CAS) operation using LOCK CMPXCHG.\n\nA memory location at 0x2000 contains the value 0 (unlocked). RAX holds the 'expected' value (0), and a register of your choice holds the 'desired' value.\n\nUse LOCK CMPXCHG to atomically compare the memory value with RAX. If they match, store your desired value. After the operation:\n• Memory at 0x2000 must equal the desired value from RAX's initial value.\n• RAX must contain 0 (the old memory value, confirming the swap succeeded).\n\nThis is the foundation of every modern mutex and spinlock!"
+initial_memory = {
+8192: 0
+}
+initial_registers = {
+"rax": 42
+}
+target_memory = {
+8192: 42
+}
+target_registers = {
+"rax": 0
+}
+max_cycles = 300
+max_instructions = 10
+restricted_instructions = Array[String]([])
+restricted_cores = 1
+required_challenges = Array[String](["res://data/challenges/15_atomic_accumulator.tres"])
+hidden_tests = Array[Resource]([ExtResource("2_ht")])

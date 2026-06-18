@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="Challenge" load_steps=3 format=3]
+[ext_resource type="Script" path="res://backend/challenge/challenge.gd" id="1_chall"]
+[ext_resource type="Resource" path="res://data/challenges/hidden/06_hidden_1.tres" id="2_ht"]
+[resource]
+script = ExtResource("1_chall")
+title = "06. Message Recovery"
+description = "A message was transmitted into memory starting at 0x6000. However, the transmission was noisy: every OTHER 64-bit block is garbage! Read the valid characters at 0x6000, 0x6010, 0x6020, etc., until you hit a 0 terminator. Compact this message to memory starting at 0x7000, writing each valid character consecutively (0x7000, 0x7008, 0x7010...) and finally terminate it with a 0."
+initial_memory = {
+24576: 104,
+24584: 999,
+24592: 101,
+24600: 888,
+24608: 108,
+24616: 777,
+24624: 108,
+24632: 666,
+24640: 111,
+24648: 555,
+24656: 0,
+24664: 444
+}
+initial_registers = {}
+target_memory = {
+28672: 104,
+28680: 101,
+28688: 108,
+28696: 108,
+28704: 111,
+28712: 0
+}
+target_registers = {}
+max_cycles = 800
+max_instructions = 30
+restricted_instructions = Array[String]([])
+restricted_cores = 1
+required_challenges = Array[String](["res://data/challenges/05_linked_list.tres"])
+hidden_tests = Array[Resource]([ExtResource("2_ht")])

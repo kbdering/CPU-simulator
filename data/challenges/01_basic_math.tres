@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="Challenge" load_steps=3 format=3]
+[ext_resource type="Script" path="res://backend/challenge/challenge.gd" id="1_chall"]
+[ext_resource type="Resource" path="res://data/challenges/hidden/01_hidden_1.tres" id="2_ht"]
+[resource]
+script = ExtResource("1_chall")
+title = "01. Basic Addition"
+description = "RAX and RBX have been pre-loaded with unknown values. Add them together and store the result in memory address 0x2000 (8192 in decimal)."
+initial_memory = {}
+initial_registers = {
+"rax": 5,
+"rbx": 10
+}
+target_memory = {
+8192: 15
+}
+target_registers = {}
+max_cycles = 200
+max_instructions = 10
+restricted_instructions = Array[String]([])
+restricted_cores = 1
+required_challenges = Array[String]([])
+hidden_tests = Array[Resource]([ExtResource("2_ht")])

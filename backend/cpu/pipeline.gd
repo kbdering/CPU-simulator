@@ -22,6 +22,7 @@ var mem_wb_reg: Array = []
 var is_stalled: bool = false
 var stall_cycles_remaining: int = 0
 var stall_reason: String = ""
+var execute_cycles_remaining: int = 0
 
 # Metrics
 var instructions_retired: int = 0
@@ -61,6 +62,15 @@ func tick(current_cycle: int) -> void:
 		last_flushed_stage_data.clear()
 		return
 		
+	if execute_cycles_remaining > 0:
+		stall_reason = "ALU Execution (%d cycles remaining)" % execute_cycles_remaining
+		execute_cycles_remaining -= 1
+		stalled_cycles += 1
+		_emit_state()
+		last_flushed_stage_data.clear()
+		return
+		
+	stall_reason = ""
 	_stage_execute(current_cycle)
 	if stall_cycles_remaining > 0:
 		_emit_state()
@@ -205,7 +215,95 @@ func _stage_memory(cycle: int) -> void:
 			slot["memory_completed"] = true # Mark it done so we NEVER fetch this twice
 			var d_size = uop.data_size
 			
-			if uop.opcode in [Decoder.Opcode.PUSH, Decoder.Opcode.CALL]:
+			# ---- LOCK prefix: atomic read-modify-write ----
+			if uop.is_locked and mem_addr != -1:
+				var lock_op: Callable
+				match uop.opcode:
+					Decoder.Opcode.ADD:
+						var add_val = slot.get("val2", 0)
+						lock_op = func(old: int) -> int: return old + add_val
+					Decoder.Opcode.SUB:
+						var sub_val = slot.get("val2", 0)
+						lock_op = func(old: int) -> int: return old - sub_val
+					Decoder.Opcode.INC:
+						lock_op = func(old: int) -> int: return old + 1
+					Decoder.Opcode.DEC:
+						lock_op = func(old: int) -> int: return old - 1
+					Decoder.Opcode.AND:
+						var and_val = slot.get("val2", 0)
+						lock_op = func(old: int) -> int: return old & and_val
+					Decoder.Opcode.OR:
+						var or_val = slot.get("val2", 0)
+						lock_op = func(old: int) -> int: return old | or_val
+					Decoder.Opcode.XOR:
+						var xor_val = slot.get("val2", 0)
+						lock_op = func(old: int) -> int: return old ^ xor_val
+					Decoder.Opcode.NEG:
+						lock_op = func(old: int) -> int: return -old
+					Decoder.Opcode.NOT:
+						lock_op = func(old: int) -> int: return ~old
+					Decoder.Opcode.BTS:
+						var bts_val = slot.get("val2", 0)
+						lock_op = func(old: int) -> int: return old | (1 << (bts_val % 64))
+					Decoder.Opcode.BTR:
+						var btr_val = slot.get("val2", 0)
+						lock_op = func(old: int) -> int: return old & ~(1 << (btr_val % 64))
+					Decoder.Opcode.XCHG:
+						var xchg_val = slot.get("val1", 0)
+						lock_op = func(_old: int) -> int: return xchg_val
+					Decoder.Opcode.CMPXCHG:
+						# CMPXCHG needs special handling - read first, then decide
+						var lock_lat = memory_bus.request_lock(core_id, mem_addr)
+						var cmpxchg_res = memory_bus.request_read_sized(core_id, mem_addr, d_size, cycle)
+						var mem_val = cmpxchg_res["data"]
+						var rax_val = slot.get("val1", 0) # RAX value
+						var src_val = slot.get("val2", 0) # Source register value
+						var total_lat = lock_lat + cmpxchg_res["latency"]
+						
+						if mem_val == rax_val:
+							# Equal: ZF=1, dest <- src
+							var w_lat = memory_bus.request_write_sized(core_id, mem_addr, src_val, d_size, cycle)
+							total_lat += w_lat
+							result = rax_val # RAX unchanged
+						else:
+							# Not equal: ZF=0, RAX <- dest (memory value)
+							result = mem_val # RAX gets the memory value
+						
+						memory_bus.release_lock(core_id)
+						slot["result"] = result
+						
+						# Set flags for CMPXCHG (comparison result)
+						var cmp_result = rax_val - mem_val
+						var flags_update = registers.get_flags_update("CMP", cmp_result, rax_val, mem_val)
+						slot["flags"] = flags_update
+						
+						if total_lat > 1:
+							stall_amount = total_lat - 1
+							msg = "Bus Lock: CMPXCHG Penalty (%d cycles)" % total_lat
+						# Skip the normal memory path below
+						lock_op = Callable() # Empty callable signals we already handled it
+					_:
+						lock_op = func(old: int) -> int: return old
+				
+				# Perform the locked RMW (unless CMPXCHG already handled it)
+				if lock_op.is_valid():
+					var rmw_res = memory_bus.locked_read_modify_write(core_id, mem_addr, d_size, cycle, lock_op)
+					result = rmw_res["new_value"]
+					
+					# For XCHG, the result going to dest register is the OLD memory value
+					if uop.opcode == Decoder.Opcode.XCHG:
+						result = rmw_res["old_value"]
+						slot["secondary_result"] = rmw_res["old_value"]
+					
+					slot["result"] = result
+					
+					if rmw_res["latency"] > 1:
+						stall_amount = rmw_res["latency"] - 1
+						msg = "Bus Lock: Atomic RMW Penalty (%d cycles)" % rmw_res["latency"]
+				
+			# ---- End LOCK prefix handling ----
+			
+			elif uop.opcode in [Decoder.Opcode.PUSH, Decoder.Opcode.CALL]:
 				var lat = memory_bus.request_write_sized(core_id, mem_addr, value_to_write, 8, cycle)
 				if lat > 1:
 					stall_amount = lat - 1
@@ -296,6 +394,24 @@ func _stage_execute(cycle: int) -> void:
 		if flushed and uop.opcode != Decoder.Opcode.HALT:
 			break
 		var predicted_taken = slot.get("predicted_taken", false)
+		
+		# ---- Multi-cycle Execution Handling ----
+		if not slot.get("execute_started", false):
+			var lat = Decoder.get_execution_latency(uop.opcode)
+			if uop.is_locked:
+				lat += 15 # Atomic bus lock overhead
+			if lat > 1:
+				execute_cycles_remaining = lat - 1
+				slot["execute_started"] = true
+				
+				# Push this instruction and ALL remaining instructions in this bundle back into id_ex_reg
+				var idx = slots.find(slot)
+				for j in range(idx, slots.size()):
+					id_ex_reg.push_back(slots[j])
+				
+				# Stall this pipeline stage
+				break
+		# ----------------------------------------
 		
 		var result = 0
 		var mem_addr = -1
@@ -407,6 +523,11 @@ func _stage_execute(cycle: int) -> void:
 				result = val2
 				if uop.opcode == Decoder.Opcode.BTS: result |= (1 << bit_pos)
 				elif uop.opcode == Decoder.Opcode.BTR: result &= ~(1 << bit_pos)
+			Decoder.Opcode.CMPXCHG:
+				# In execute, just pass through the values.
+				# Actual CMPXCHG logic happens in memory stage for atomicity.
+				# val1 = RAX (forwarded), val2 = source register value
+				result = val1 # Default: RAX value (overridden in memory stage)
 				
 		if uop.dest_op and uop.dest_op.type in [Decoder.OperandType.MEMORY_ADDRESS, Decoder.OperandType.MEMORY_REGISTER_INDIRECT]:
 			mem_write_val = result
@@ -417,7 +538,7 @@ func _stage_execute(cycle: int) -> void:
 			Decoder.Opcode.AND, Decoder.Opcode.OR, Decoder.Opcode.XOR, 
 			Decoder.Opcode.SHL, Decoder.Opcode.SHR, Decoder.Opcode.SAR, Decoder.Opcode.SAL,
 			Decoder.Opcode.INC, Decoder.Opcode.DEC, Decoder.Opcode.NEG, Decoder.Opcode.NOT, 
-			Decoder.Opcode.TEST
+			Decoder.Opcode.TEST, Decoder.Opcode.CMPXCHG
 		]
 		if needs_flags:
 			var op_name = Decoder.Opcode.find_key(uop.opcode)
@@ -732,7 +853,8 @@ func _writes_flags(opcode: int) -> bool:
 		Decoder.Opcode.AND, Decoder.Opcode.OR, Decoder.Opcode.XOR, 
 		Decoder.Opcode.SHL, Decoder.Opcode.SHR, Decoder.Opcode.SAR, Decoder.Opcode.SAL,
 		Decoder.Opcode.INC, Decoder.Opcode.DEC, Decoder.Opcode.NEG, Decoder.Opcode.NOT, 
-		Decoder.Opcode.TEST, Decoder.Opcode.BT, Decoder.Opcode.BTS, Decoder.Opcode.BTR
+		Decoder.Opcode.TEST, Decoder.Opcode.BT, Decoder.Opcode.BTS, Decoder.Opcode.BTR,
+		Decoder.Opcode.CMPXCHG
 	]
 
 func _needs_flags(opcode: int) -> bool:

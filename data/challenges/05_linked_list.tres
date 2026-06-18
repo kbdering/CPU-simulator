@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="Challenge" load_steps=3 format=3]
+[ext_resource type="Script" path="res://backend/challenge/challenge.gd" id="1_chall"]
+[ext_resource type="Resource" path="res://data/challenges/hidden/05_hidden_1.tres" id="2_ht"]
+[resource]
+script = ExtResource("1_chall")
+title = "05. Linked List Traversal"
+description = "A singly linked list begins at memory 0x2000. Each node contains [Value (8 bytes), NextNodePtr (8 bytes)]. Traverse the list until NextNodePtr is 0, summing all Values. Store the total sum in RAX."
+initial_memory = {
+8192: 10,
+8200: 8208,
+8208: 20,
+8216: 8224,
+8224: 30,
+8232: 0
+}
+initial_registers = {}
+target_memory = {}
+target_registers = {
+"rax": 60
+}
+max_cycles = 500
+max_instructions = 20
+restricted_instructions = Array[String]([])
+restricted_cores = 1
+required_challenges = Array[String](["res://data/challenges/04_corrupted_memory.tres"])
+hidden_tests = Array[Resource]([ExtResource("2_ht")])

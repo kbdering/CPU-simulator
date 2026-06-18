@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="Challenge" load_steps=3 format=3]
+[ext_resource type="Script" path="res://backend/challenge/challenge.gd" id="1_chall"]
+[ext_resource type="Resource" path="res://data/challenges/hidden/12_hidden_1.tres" id="2_ht"]
+[resource]
+script = ExtResource("1_chall")
+title = "12. Multiplication without MUL"
+description = "Multiply the values found in RAX and RBX together, and store the final product in RCX. \n\nRESTRICTED: You cannot use MUL or IMUL! You must synthesize multiplication using addition algorithms."
+initial_memory = {}
+initial_registers = {
+"rax": 12,
+"rbx": 5
+}
+target_memory = {}
+target_registers = {
+"rcx": 60
+}
+max_cycles = 1000
+max_instructions = 20
+restricted_instructions = Array[String](["MUL", "IMUL"])
+restricted_cores = 1
+required_challenges = Array[String](["res://data/challenges/11_xor_duplicate.tres"])
+hidden_tests = Array[Resource]([ExtResource("2_ht")])

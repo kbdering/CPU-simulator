@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="Challenge" load_steps=3 format=3]
+[ext_resource type="Script" path="res://backend/challenge/challenge.gd" id="1_chall"]
+[ext_resource type="Resource" path="res://data/challenges/hidden/07_hidden_1.tres" id="2_ht"]
+[resource]
+script = ExtResource("1_chall")
+title = "07. String Manipulation"
+description = "A null-terminated string is stored starting at memory 0x1000. Each character fills a full 64-bit slot (addr, addr+8, etc). Traverse the array until you hit 0. Subtract 32 from any lowercase character (greater or equal to 97) to convert it to UPPERCASE. Overwrite the memory with your changes."
+initial_memory = {
+4096: 104,
+4104: 101,
+4112: 108,
+4120: 108,
+4128: 111,
+4136: 0
+}
+initial_registers = {}
+target_memory = {
+4096: 72,
+4104: 69,
+4112: 76,
+4120: 76,
+4128: 79,
+4136: 0
+}
+target_registers = {}
+max_cycles = 800
+max_instructions = 30
+restricted_instructions = Array[String]([])
+restricted_cores = 1
+required_challenges = Array[String](["res://data/challenges/06_message_recovery.tres"])
+hidden_tests = Array[Resource]([ExtResource("2_ht")])

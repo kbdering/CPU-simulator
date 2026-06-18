@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="Challenge" load_steps=3 format=3]
+[ext_resource type="Script" path="res://backend/challenge/challenge.gd" id="1_chall"]
+[ext_resource type="Resource" path="res://data/challenges/hidden/08_hidden_1.tres" id="2_ht"]
+[resource]
+script = ExtResource("1_chall")
+title = "08. Basic Encryption"
+description = "A 4-element array of 64-bit integers starts at memory 0x3000. An encryption key is stored in RAX. Apply an XOR cipher against each element in the array and overwrite the existing memory with the results."
+initial_memory = {
+12288: 100,
+12296: 200,
+12304: 300,
+12312: 400
+}
+initial_registers = {
+"rax": 42
+}
+target_memory = {
+12288: 74,
+12296: 242,
+12304: 262,
+12312: 442
+}
+target_registers = {}
+max_cycles = 500
+max_instructions = 25
+restricted_instructions = Array[String]([])
+restricted_cores = 1
+required_challenges = Array[String](["res://data/challenges/07_string_manipulation.tres"])
+hidden_tests = Array[Resource]([ExtResource("2_ht")])

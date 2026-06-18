@@ -93,6 +93,7 @@ func allocate(inst: String, rip: int, uop, pred: Dictionary) -> int:
 	entry["of"] = false
 	entry["cf"] = false
 	entry["commit_started"] = false
+	entry["lock_committed"] = false
 	entry["actual_branch_result"] = false
 	entry["actual_branch_target"] = 0
 	
@@ -170,6 +171,10 @@ func check_store_conflict(load_idx: int, addr: int) -> Dictionary:
 				if entry["store_addr"] == addr:
 					# Target match found!
 					if entry["ready"]:
+						if entry["uop"].is_locked:
+							#print("CONFLICT: STALLING on locked store at idx %d" % i)
+							return {"status": "STALL"} # Actual value is only computed at commit
+						#print("CONFLICT: FORWARDING %d from store at idx %d" % [entry["store_val"], i])
 						return {"status": "FORWARD", "value": entry["store_val"]}
 					else:
 						# Data isn't ready yet, must wait for this specific store.

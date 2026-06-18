@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="Challenge" load_steps=3 format=3]
+[ext_resource type="Script" path="res://backend/challenge/challenge.gd" id="1_chall"]
+[ext_resource type="Resource" path="res://data/challenges/hidden/15_hidden_1.tres" id="2_ht"]
+[resource]
+script = ExtResource("1_chall")
+title = "15. Atomic Accumulator"
+description = "Three QWORD values are stored at 0x2000, 0x2008, and 0x2010. Atomically add all three values into the memory location at 0x2000 using LOCK ADD. The final value at 0x2000 must equal the sum of all three original values.\n\nYou MUST use the LOCK prefix on your ADD instructions to ensure atomicity.\n\nHint: Load the values from 0x2008 and 0x2010, then LOCK ADD them into [0x2000]."
+initial_memory = {
+8192: 10,
+8200: 20,
+8208: 30
+}
+initial_registers = {}
+target_memory = {
+8192: 60
+}
+target_registers = {}
+max_cycles = 300
+max_instructions = 15
+restricted_instructions = Array[String]([])
+restricted_cores = 1
+required_challenges = Array[String](["res://data/challenges/14_bit_packing.tres"])
+hidden_tests = Array[Resource]([ExtResource("2_ht")])

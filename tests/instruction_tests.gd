@@ -9,6 +9,7 @@ func run_all_tests() -> void:
     _run_bitwise_tests()
     _run_cmov_tests()
     _run_string_literal_tests()
+    _run_lock_tests()
     
     print("\n=== STARTING INSTRUCTION TESTS (Out-of-Order) ===")
     setup_test(true)
@@ -18,6 +19,7 @@ func run_all_tests() -> void:
     _run_bitwise_tests()
     _run_cmov_tests()
     _run_string_literal_tests()
+    _run_lock_tests()
 
 func _run_string_literal_tests() -> void:
     # Single Char
@@ -154,3 +156,38 @@ func _run_memory_tests() -> void:
         "HALT"
     ])
     assert_reg("RDX", 20, "Complex Addressing [base+idx*8]")
+
+func _run_lock_tests() -> void:
+    # LOCK ADD
+    reset_harness()
+    run_asm(["MOV [0x2000], 100", "MOV RBX, 50", "LOCK ADD [0x2000], RBX", "MOV RAX, [0x2000]", "HALT"])
+    assert_reg("RAX", 150, "LOCK ADD [mem], reg")
+    assert_mem(0x2000, 150, "LOCK ADD memory verify")
+
+    # LOCK INC
+    reset_harness()
+    run_asm(["MOV [0x2000], 41", "LOCK INC QWORD [0x2000]", "MOV RAX, [0x2000]", "HALT"])
+    assert_reg("RAX", 42, "LOCK INC [mem]")
+
+    # LOCK DEC
+    reset_harness()
+    run_asm(["MOV [0x2000], 10", "LOCK DEC QWORD [0x2000]", "MOV RAX, [0x2000]", "HALT"])
+    assert_reg("RAX", 9, "LOCK DEC [mem]")
+
+    # LOCK XCHG (implicit lock)
+    reset_harness()
+    run_asm(["MOV [0x2000], 42", "MOV RAX, 99", "XCHG RAX, [0x2000]", "HALT"])
+    assert_reg("RAX", 42, "XCHG reg<->mem reg value")
+    assert_mem(0x2000, 99, "XCHG reg<->mem mem value")
+
+    # LOCK CMPXCHG match
+    reset_harness()
+    run_asm(["MOV [0x2000], 42", "MOV RAX, 42", "MOV RBX, 99", "LOCK CMPXCHG [0x2000], RBX", "HALT"])
+    assert_reg("RAX", 42, "CMPXCHG match — RAX")
+    assert_mem(0x2000, 99, "CMPXCHG match — mem")
+
+    # LOCK CMPXCHG mismatch
+    reset_harness()
+    run_asm(["MOV [0x2000], 50", "MOV RAX, 42", "MOV RBX, 99", "LOCK CMPXCHG [0x2000], RBX", "HALT"])
+    assert_reg("RAX", 50, "CMPXCHG mismatch — RAX gets mem")
+    assert_mem(0x2000, 50, "CMPXCHG mismatch — mem unchanged")

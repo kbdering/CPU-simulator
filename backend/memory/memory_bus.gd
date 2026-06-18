@@ -11,6 +11,11 @@ var core_caches: Dictionary = {}
 
 var pending_requests: Array = [] # Simulate bus contention and latency
 
+# Bus lock state for LOCK prefix (atomic operations)
+var locked_by_core_id: int = -1 # Which core holds the bus lock (-1 = none)
+var lock_address: int = -1       # Address being locked
+var bus_lock_penalty: int = 10   # Extra cycles for asserting the bus lock
+
 enum BusMessage { READ, READ_EXCLUSIVE, UPGRADE, WRITE_BACK }
 
 func register_core(core_id: int, l1d: Cache, l1i: Cache, l2: Cache) -> void:
@@ -101,7 +106,7 @@ func request_write_sized(core_id: int, address: int, value: int, size_bytes: int
 		# Visual/Coherence Sync to RAM
 		for i in range(size_bytes):
 			ram.write_byte(address + i, (value >> (i * 8)) & 0xFF)
-		
+			
 		if total_latency == 0:
 			total_latency = l1d.hit_latency
 	
@@ -196,3 +201,50 @@ func _broadcast_snoop(initiator_core_id: int, address: int, msg: int) -> Diction
 				l3_line.state = Cache.MesiState.SHARED
 				
 	return result
+
+## Bus lock interface for LOCK prefix instructions.
+## Real x86 LOCK asserts #LOCK on the bus, preventing other agents from
+## accessing memory during the locked instruction's read-modify-write.
+
+func request_lock(core_id: int, address: int) -> int:
+	## Acquires the bus lock for a given core. Returns the latency penalty.
+	if locked_by_core_id != -1 and locked_by_core_id != core_id:
+		push_warning("Bus lock contention: Core %d waiting on Core %d" % [core_id, locked_by_core_id])
+		return bus_lock_penalty * 2 # Double penalty for contention
+	locked_by_core_id = core_id
+	lock_address = address
+	return bus_lock_penalty
+
+func release_lock(core_id: int) -> void:
+	## Releases the bus lock.
+	if locked_by_core_id == core_id:
+		locked_by_core_id = -1
+		lock_address = -1
+
+func is_locked() -> bool:
+	return locked_by_core_id != -1
+
+func locked_read_modify_write(core_id: int, address: int, size_bytes: int, cycle: int, operation: Callable) -> Dictionary:
+	## Performs an atomic read-modify-write operation under bus lock.
+	## `operation` is a Callable that takes (old_value: int) -> int and returns the new value.
+	## Returns { "latency": int, "old_value": int, "new_value": int }
+	var total_latency = request_lock(core_id, address)
+	
+	# Read
+	var read_res = request_read_sized(core_id, address, size_bytes, cycle)
+	total_latency += read_res["latency"]
+	var old_value = read_res["data"]
+	
+	# Modify
+	var new_value = operation.call(old_value)
+	
+	# Write
+	var write_lat = request_write_sized(core_id, address, new_value, size_bytes, cycle)
+	total_latency += write_lat
+	
+	if address == 0x2000 and cycle < 100:
+		print("DEBUG RMW: Core ", core_id, " cycle ", cycle, " addr ", address, " old ", old_value, " new ", new_value)
+	
+	release_lock(core_id)
+	
+	return { "latency": total_latency, "old_value": old_value, "new_value": new_value }

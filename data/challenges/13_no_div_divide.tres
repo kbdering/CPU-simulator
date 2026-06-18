@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="Challenge" load_steps=3 format=3]
+[ext_resource type="Script" path="res://backend/challenge/challenge.gd" id="1_chall"]
+[ext_resource type="Resource" path="res://data/challenges/hidden/13_hidden_1.tres" id="2_ht"]
+[resource]
+script = ExtResource("1_chall")
+title = "13. Division by Subtraction"
+description = "Divide the value in RAX by the value in RBX. Store the QUOTIENT (result) in RCX, and the REMAINDER in RDX.\n\nRESTRICTED: You cannot use DIV or IDIV! You must synthesize an integer division routine using loops."
+initial_memory = {}
+initial_registers = {
+"rax": 104,
+"rbx": 10
+}
+target_memory = {}
+target_registers = {
+"rcx": 10,
+"rdx": 4
+}
+max_cycles = 1000
+max_instructions = 20
+restricted_instructions = Array[String](["DIV", "IDIV"])
+restricted_cores = 1
+required_challenges = Array[String](["res://data/challenges/12_no_mul_multiply.tres"])
+hidden_tests = Array[Resource]([ExtResource("2_ht")])

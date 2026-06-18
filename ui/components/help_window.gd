@@ -65,6 +65,25 @@ Example: MOV RAX, [RBX + RCX * 8 + 16]
 [b]Stack Operations[/b]
 • PUSH / POP : Stack push/pop (64-bit only).
 • CALL / RET : Procedure call/return.
+
+[b]Atomic Operations (LOCK Prefix)[/b]
+The [b]LOCK[/b] prefix ensures an instruction performs an [b]atomic read-modify-write[/b] on memory. While LOCK is active, no other core can access the locked memory address — the bus is exclusively held.
+
+[b]Usage:[/b] Place LOCK before a memory-destination instruction:
+    LOCK ADD [mem], reg/imm
+    LOCK SUB [mem], reg/imm
+    LOCK INC QWORD [mem]
+    LOCK DEC QWORD [mem]
+    LOCK AND/OR/XOR [mem], reg
+    LOCK BTS/BTR [mem], bit
+    LOCK NEG/NOT QWORD [mem]
+
+[b]Special Atomic Instructions:[/b]
+• XCHG reg, [mem] : Swap register ↔ memory (implicitly locked).
+• LOCK CMPXCHG [mem], reg : Compare-And-Swap.
+   ◦ If [mem] == RAX → [mem] = reg, ZF = 1
+   ◦ If [mem] ≠ RAX → RAX = [mem], ZF = 0
+   ◦ This is the basis of spinlocks and lock-free algorithms!
 """
 	instructions_label.text = bbcode
 
@@ -157,6 +176,69 @@ NOP
 JE outer_loop      
 
 done:
+HALT"""
+		},
+		{
+			"title": "Atomic Accumulator (LOCK)",
+			"code": """[CPU0]
+main:
+; Initialize values in memory
+MOV [0x2000], 10
+MOV [0x2008], 20
+MOV [0x2010], 30
+
+; Thread safe addition!
+MOV RAX, [0x2008]
+LOCK ADD [0x2000], RAX
+MOV RAX, [0x2010]
+LOCK ADD [0x2000], RAX
+
+HALT"""
+		},
+		{
+			"title": "Spinlock & Busy Wait",
+			"code": """[CPU0]
+; Core 0 spins until it acquires the lock at 0x2000
+main:
+MOV RSP, 0x1000
+
+acquire_lock:
+MOV RAX, 0        ; Expected value (0 = unlocked)
+MOV RBX, 1        ; New value (1 = locked)
+LOCK CMPXCHG [0x2000], RBX
+JE critical_section
+JMP acquire_lock
+
+critical_section:
+; Lock acquired! Safe to modify shared resource
+MOV RCX, [0x2008]
+NOP
+INC RCX
+MOV [0x2008], RCX
+
+; Release the lock
+MOV [0x2000], 0
+HALT
+
+[CPU1]
+; Core 1 tries to grab the same lock
+main:
+MOV RSP, 0x3000
+
+acquire_lock:
+MOV RAX, 0
+MOV RBX, 1
+LOCK CMPXCHG [0x2000], RBX
+JE critical_section
+JMP acquire_lock
+
+critical_section:
+MOV RCX, [0x2008]
+NOP
+INC RCX
+MOV [0x2008], RCX
+
+MOV [0x2000], 0
 HALT"""
 		},
 		{

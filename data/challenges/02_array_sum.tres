@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="Challenge" load_steps=3 format=3]
+[ext_resource type="Script" path="res://backend/challenge/challenge.gd" id="1_chall"]
+[ext_resource type="Resource" path="res://data/challenges/hidden/02_hidden_1.tres" id="2_ht"]
+[resource]
+script = ExtResource("1_chall")
+title = "02. Array Sum"
+description = "Memory addresses 0x1000 and 0x1008 contain two 64-bit numbers. Add them and store the result in 0x1010."
+initial_memory = {
+4096: 42,
+4104: 15
+}
+initial_registers = {}
+target_memory = {
+4112: 57
+}
+target_registers = {}
+max_cycles = 400
+max_instructions = 15
+restricted_instructions = Array[String]([])
+restricted_cores = 1
+required_challenges = Array[String](["res://data/challenges/01_basic_math.tres"])
+hidden_tests = Array[Resource]([ExtResource("2_ht")])

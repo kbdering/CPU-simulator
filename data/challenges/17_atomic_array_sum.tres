@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="Challenge" load_steps=3 format=3]
+[ext_resource type="Script" path="res://backend/challenge/challenge.gd" id="1_chall"]
+[ext_resource type="Resource" path="res://data/challenges/hidden/17_hidden_1.tres" id="2_ht"]
+[resource]
+script = ExtResource("1_chall")
+title = "17. Atomic Array Sum"
+description = "An array of 4 QWORD values starts at 0x2000 (addresses 0x2000, 0x2008, 0x2010, 0x2018). Write a loop that reads each element and atomically accumulates the total into a result location at 0x2020 using LOCK ADD.\n\nThe result at 0x2020 must equal the sum of all 4 array elements. Memory at 0x2020 starts at 0.\n\nYou MUST use LOCK ADD for each accumulation to ensure the write is atomic. You may NOT use MUL or DIV."
+initial_memory = {
+8192: 10,
+8200: 20,
+8208: 30,
+8216: 40
+}
+initial_registers = {}
+target_memory = {
+8224: 100
+}
+target_registers = {}
+max_cycles = 500
+max_instructions = 25
+restricted_instructions = Array[String](["MUL", "DIV"])
+restricted_cores = 1
+required_challenges = Array[String](["res://data/challenges/15_atomic_accumulator.tres"])
+hidden_tests = Array[Resource]([ExtResource("2_ht")])

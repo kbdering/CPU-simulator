@@ -9,15 +9,27 @@ const CoreViewScene = preload("res://ui/components/CoreView.tscn")
 @onready var speed_spin = $Margin/HBox/LeftPanel/ControlsPanel/Margin/HBox/SpeedSpin
 @onready var cycle_label = $Margin/HBox/LeftPanel/ControlsPanel/Margin/HBox/CycleLabel
 @onready var help_btn = $Margin/HBox/LeftPanel/ControlsPanel/Margin/HBox/HelpBtn
+@onready var challenges_btn = $Margin/HBox/LeftPanel/ControlsPanel/Margin/HBox/ChallengesBtn
+@onready var credits_btn = $Margin/HBox/LeftPanel/ControlsPanel/Margin/HBox/CreditsBtn
 @onready var help_window = $HelpWindow
 @onready var unsaved_label = $Margin/HBox/RightPanel/CodeInputWrapper/VBox/Margin/HeaderBox/UnsavedLabel
+@onready var custom_asm_label = $Margin/HBox/RightPanel/CodeInputWrapper/VBox/Margin/HeaderBox/Label
+@onready var challenge_desc_margin = $Margin/HBox/RightPanel/CodeInputWrapper/VBox/ChallengeDescMargin
+@onready var challenge_desc_label = $Margin/HBox/RightPanel/CodeInputWrapper/VBox/ChallengeDescMargin/ChallengeDesc
 
 @onready var cores_box_container = $Margin/HBox/LeftPanel/CoresBoxContainer
 @onready var memory_view = $Margin/HBox/RightPanel/MemoryHierarchyWrapper/MemoryHierarchyView
 
 @onready var arch_select = $Margin/HBox/LeftPanel/ControlsPanel/Margin/HBox/ArchitectureSelect
 @onready var load_btn = $Margin/HBox/RightPanel/CodeInputWrapper/VBox/Margin/HeaderBox/LoadProgramBtn
+@onready var submit_btn = $Margin/HBox/RightPanel/CodeInputWrapper/VBox/Margin/HeaderBox/SubmitBtn
 @onready var code_tab_container = $Margin/HBox/RightPanel/CodeInputWrapper/VBox/AsmCodeEdit
+
+@onready var challenge_select_screen = $ChallengeSelectScreen
+@onready var leaderboard_ui = $LeaderboardUI
+@onready var result_dialog = $ResultDialog
+@onready var credits_dialog = $CreditsDialog
+@onready var welcome_dialog = $WelcomeDialog
 
 # We'll replace AsmCodeEdit with a TabContainer at runtime
 var code_editors: Array[TextEdit] = []
@@ -31,7 +43,21 @@ var ram: MainMemory
 var cores: Array[Core] = []
 var _last_loaded_code: Array[String] = [] # Tracks state for "Unsaved Changes"
 
+var current_challenge: Challenge = null
+
 func _ready() -> void:
+	var global_theme = Theme.new()
+	global_theme.default_font_size = 20
+	self.theme = global_theme
+	if help_window: help_window.theme = global_theme
+	if challenge_select_screen: challenge_select_screen.theme = global_theme
+	if leaderboard_ui: leaderboard_ui.theme = global_theme
+	if result_dialog: result_dialog.theme = global_theme
+	if credits_dialog: credits_dialog.theme = global_theme
+	if welcome_dialog: 
+		welcome_dialog.theme = global_theme
+		welcome_dialog.popup_centered()
+
 	_init_backend()
 	_setup_code_editors()
 	_connect_ui()
@@ -108,6 +134,7 @@ func _setup_code_editors() -> void:
 		edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		edit.set("theme_override_colors/background_color", Color(0.08, 0.08, 0.08))
 		edit.set("theme_override_colors/font_color", Color(0.0, 1.0, 0.4))
+		edit.add_theme_font_size_override("font_size", 22)
 		edit.text_changed.connect(_on_code_changed)
 		tab_cont.add_child(edit)
 		code_editors.append(edit)
@@ -124,8 +151,83 @@ func _connect_ui() -> void:
 	speed_spin.value_changed.connect(clock.set_speed)
 	load_btn.pressed.connect(_on_load_custom_program)
 	help_btn.pressed.connect(func(): help_window.popup_centered())
+	challenges_btn.pressed.connect(func(): challenge_select_screen.popup_centered())
+	credits_btn.pressed.connect(func(): credits_dialog.popup_centered())
+	challenge_select_screen.challenge_selected.connect(_on_challenge_selected)
+	submit_btn.pressed.connect(_on_submit_solution_pressed)
 	help_window.use_example_requested.connect(_on_use_example_requested)
 	arch_select.item_selected.connect(_on_architecture_changed)
+
+func _on_challenge_selected(challenge: Challenge) -> void:
+	current_challenge = challenge
+	custom_asm_label.text = "Challenge: " + challenge.title
+	if challenge_desc_margin: challenge_desc_margin.visible = true
+	if challenge_desc_label: challenge_desc_label.text = challenge.description
+	submit_btn.visible = true
+	
+	for i in range(code_editors.size()):
+		code_editors[i].text = ""
+		_last_loaded_code[i] = ""
+		
+	_sync_unsaved_indicator()
+	
+	clock.pause()
+	clock.reset()
+	ram.reset()
+	for core in cores:
+		core.reset()
+		var caches = memory_bus.core_caches[core.core_id]
+		caches["L1D"].reset()
+		caches["L1I"].reset()
+		caches["L2"].reset()
+		
+	for addr in challenge.initial_memory:
+		var val = challenge.initial_memory[addr]
+		ram.write_byte(addr, val & 0xFF)
+		ram.write_byte(addr+1, (val >> 8) & 0xFF)
+		ram.write_byte(addr+2, (val >> 16) & 0xFF)
+		ram.write_byte(addr+3, (val >> 24) & 0xFF)
+		ram.write_byte(addr+4, (val >> 32) & 0xFF)
+		ram.write_byte(addr+5, (val >> 40) & 0xFF)
+		ram.write_byte(addr+6, (val >> 48) & 0xFF)
+		ram.write_byte(addr+7, (val >> 56) & 0xFF)
+
+	for core in cores:
+		for reg in challenge.initial_registers:
+			core.registers.write_register(reg, challenge.initial_registers[reg])
+			
+	cycle_label.text = "Cycle: 0"
+
+func _on_submit_solution_pressed() -> void:
+	if current_challenge == null: return
+	if not _validate_syntax(): return
+	
+	var user_asm = ""
+	for i in range(code_editors.size()):
+		user_asm += code_editors[i].text + "\n"
+		
+	var validator = ChallengeValidator.new()
+	add_child(validator)
+	var is_ooo = (arch_select.selected == 0)
+	var res = validator.validate(current_challenge, user_asm, is_ooo)
+	validator.queue_free()
+	
+	if res.passed:
+		var chall_id = current_challenge.resource_path
+		var is_new_best = Leaderboard.submit_score(chall_id, res.cycles, res.instructions_executed, res.instructions_used)
+		var msg = "Success! You completed the challenge.\n"
+		msg += "Cycles: %d\n" % res.cycles
+		msg += "Inst Executed: %d\n" % res.instructions_executed
+		msg += "Inst Used: %d\n" % res.instructions_used
+		if is_new_best:
+			msg += "\n🎉 NEW HIGH SCORE! 🎉"
+		
+		result_dialog.dialog_text = msg
+		result_dialog.popup_centered()
+		leaderboard_ui.show_scores(current_challenge.title, Leaderboard.get_scores(chall_id))
+	else:
+		result_dialog.dialog_text = "Challenge Failed.\n\n" + res.error_message
+		result_dialog.popup_centered()
 
 func _on_architecture_changed(index: int) -> void:
 	# 0 = Tomasulo, 1 = Superscalar
@@ -143,6 +245,7 @@ func _on_tick(cycle: int) -> void:
 	memory_view.current_cycle = cycle
 
 func _on_load_custom_program() -> void:
+	if not _validate_syntax(): return
 	clock.pause()
 	clock.reset()
 	ram.reset()
@@ -154,6 +257,22 @@ func _on_load_custom_program() -> void:
 		caches["L1D"].reset()
 		caches["L1I"].reset()
 		caches["L2"].reset()
+	
+	if current_challenge != null:
+		for addr in current_challenge.initial_memory:
+			var val = current_challenge.initial_memory[addr]
+			ram.write_byte(addr, val & 0xFF)
+			ram.write_byte(addr+1, (val >> 8) & 0xFF)
+			ram.write_byte(addr+2, (val >> 16) & 0xFF)
+			ram.write_byte(addr+3, (val >> 24) & 0xFF)
+			ram.write_byte(addr+4, (val >> 32) & 0xFF)
+			ram.write_byte(addr+5, (val >> 40) & 0xFF)
+			ram.write_byte(addr+6, (val >> 48) & 0xFF)
+			ram.write_byte(addr+7, (val >> 56) & 0xFF)
+
+		for core in cores:
+			for reg in current_challenge.initial_registers:
+				core.registers.write_register(reg, current_challenge.initial_registers[reg])
 	
 	# Load each core's specific program
 	var core_programs = []
@@ -303,6 +422,11 @@ func _sync_unsaved_indicator() -> void:
 	unsaved_label.visible = modified
 
 func _on_use_example_requested(code: String) -> void:
+	current_challenge = null
+	submit_btn.visible = false
+	if custom_asm_label: custom_asm_label.text = "Custom Assembly"
+	if challenge_desc_margin: challenge_desc_margin.visible = false
+		
 	var upper_code = code.to_upper()
 	if upper_code.contains("[CPU0]") or upper_code.contains("[CPU1]"):
 		# Multi-core tagged code: Split and distribute to tabs
@@ -342,5 +466,48 @@ func _on_use_example_requested(code: String) -> void:
 			
 	_sync_unsaved_indicator()
 	
+	
 	# Automatically load the program into the hardware
 	_on_load_custom_program()
+
+func _validate_syntax() -> bool:
+	var decoder = Decoder.new()
+	
+	# Clear all previous highlights
+	for i in range(code_editors.size()):
+		var editor = code_editors[i]
+		var line_count = editor.get_line_count()
+		for l in range(line_count):
+			editor.set_line_background_color(l, Color(0, 0, 0, 0))
+			
+	for i in range(code_editors.size()):
+		var editor = code_editors[i]
+		var lines = editor.text.split("\n")
+		for l in range(lines.size()):
+			var txt = lines[l]
+			var comment_idx = txt.find(";")
+			if comment_idx != -1: txt = txt.substr(0, comment_idx)
+			txt = txt.strip_edges()
+			
+			if txt == "" or txt.ends_with(":"): continue
+			
+			# Multi-core tagged code strip
+			if txt.to_upper().begins_with("[CPU"):
+				var end_brace = txt.find("]")
+				if end_brace != -1:
+					txt = txt.substr(end_brace + 1).strip_edges()
+			
+			var uop = decoder.decode(txt)
+			if uop.error_message != "":
+				editor.set_line_background_color(l, Color(0.8, 0.1, 0.1, 0.4))
+				result_dialog.dialog_text = "Syntax Error on Line %d:\n%s" % [l + 1, uop.error_message]
+				result_dialog.popup_centered()
+				
+				var tabs = editor.get_parent() as TabContainer
+				if tabs: tabs.current_tab = i
+				
+				decoder.free()
+				return false
+				
+	decoder.free()
+	return true

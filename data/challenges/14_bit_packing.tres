@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="Challenge" load_steps=3 format=3]
+[ext_resource type="Script" path="res://backend/challenge/challenge.gd" id="1_chall"]
+[ext_resource type="Resource" path="res://data/challenges/hidden/14_hidden_1.tres" id="2_ht"]
+[resource]
+script = ExtResource("1_chall")
+title = "14. Bit Packing"
+description = "Four distinct 8-bit integers are stored consecutively in memory, one per byte, starting at 0x9000 (0x9000, 0x9001, 0x9002, 0x9003). \n\nPack these four 8-bit values into a single 32-bit (DWORD) value, such that the byte at 0x9000 is placed in the HIGHEST 8 bits of the 32-bit target, and 0x9003 is placed in the LOWEST 8 bits. Write your finalized 32-bit packed value to RAX. \n\nTip: You can read individual bytes using 'MOV AL, BYTE [0x9000]'!"
+initial_memory = {
+36864: 3721182122
+}
+initial_registers = {}
+target_memory = {}
+target_registers = {
+"rax": 2864434397
+}
+max_cycles = 600
+max_instructions = 30
+restricted_instructions = Array[String]([])
+restricted_cores = 1
+required_challenges = Array[String](["res://data/challenges/13_no_div_divide.tres"])
+hidden_tests = Array[Resource]([ExtResource("2_ht")])

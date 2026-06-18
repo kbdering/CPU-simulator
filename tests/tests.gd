@@ -154,6 +154,12 @@ func _run_instruction_suite() -> void:
     reset_harness(); run_asm(["MOV [0x2000], 0xDEAD", "MOV RBX, [0x2000]", "HALT"]); assert_reg("RBX", 0xDEAD, "Load/Store")
     reset_harness(); run_asm(["MOV RAX, 5", "CMP RAX, 5", "JE ok", "MOV RBX, 0", "JMP end", "ok:", "MOV RBX, 1", "end:", "HALT"]); assert_reg("RBX", 1, "JE Taken")
     reset_harness(); run_asm(["MOV RAX, 5", "CMP RAX, 6", "JE ok", "MOV RBX, 0", "JMP end", "ok:", "MOV RBX, 1", "end:", "HALT"]); assert_reg("RBX", 0, "JE Not Taken")
+    
+    # LOCK instruction inline tests
+    reset_harness(); run_asm(["MOV [0x2000], 100", "MOV RBX, 50", "LOCK ADD [0x2000], RBX", "MOV RAX, [0x2000]", "HALT"]); assert_reg("RAX", 150, "LOCK ADD")
+    reset_harness(); run_asm(["MOV [0x2000], 100", "MOV RBX, 30", "LOCK SUB [0x2000], RBX", "MOV RAX, [0x2000]", "HALT"]); assert_reg("RAX", 70, "LOCK SUB")
+    reset_harness(); run_asm(["MOV [0x2000], 41", "LOCK INC QWORD [0x2000]", "MOV RAX, [0x2000]", "HALT"]); assert_reg("RAX", 42, "LOCK INC")
+    reset_harness(); run_asm(["MOV [0x2000], 10", "LOCK DEC QWORD [0x2000]", "MOV RAX, [0x2000]", "HALT"]); assert_reg("RAX", 9, "LOCK DEC")
 
 func _run_integration_suite() -> void:
     reset_harness()
@@ -217,6 +223,8 @@ func _run_coherence_suite() -> void:
     assert_true(s1 == Cache.MesiState.SHARED, "C1: SHARED after fetching from others")
     
     _run_ping_pong_trace()
+    _run_lock_stress_test()
+    _run_cmpxchg_stress_test()
 
 func _run_ping_pong_trace() -> void:
     print("\n>>> Testing Mode: OoO STRESS TEST (PADDED PING-PONG)")
@@ -255,3 +263,104 @@ func _run_ping_pong_trace() -> void:
     if cycle >= 1000000 or rbx0 < 0 or rbx1 < 0:
         push_error("FAIL: OoO Padded Ping-Pong ERROR! cycles=%d, RBX0=%d, RBX1=%d" % [cycle, rbx0, rbx1])
 
+func _run_lock_stress_test() -> void:
+    print("\n>>> Testing Mode: MULTI-CORE LOCK ADD ATOMICITY")
+    setup_test(true, 2) # OoO mode
+    
+    # Both cores will run a loop to increment [0x2000] 10,000 times using LOCK ADD
+    # If atomicity is broken, the final value will be less than 20,000 due to race conditions.
+    var program: Array[String] = [
+        "MOV RAX, 0x2000",
+        "MOV RBX, 10000",
+        "loop:",
+        "CMP RBX, 0",
+        "JE done",
+        "LOCK ADD QWORD [RAX], 1",
+        "DEC RBX",
+        "JMP loop",
+        "done:",
+        "HALT"
+    ]
+    
+    memory_bus.request_write_sized(0, 0x2000, 0, 8, 0) # Initialize counter to 0
+    
+    cores[0].ooo_pipeline.load_program(0x1000, program)
+    cores[1].ooo_pipeline.load_program(0x1000, program)
+    for c in cores: c.registers.rip = 0x1000
+    
+    var cycle = 0
+    while cycle < 1000000: 
+        for c in range(2):
+            cores[c].tick(cycle)
+        if cores[0].ooo_pipeline.has_halted and cores[1].ooo_pipeline.has_halted:
+            break
+        cycle += 1
+        
+    var final_val = memory_bus.request_read_sized(0, 0x2000, 8, 0)["data"]
+    print("LOCK ADD Test Finished in %d cycles. Final [0x2000] = %d (Expected: 20000)" % [cycle, final_val])
+    
+    if final_val != 20000:
+        push_error("FAIL: LOCK ADD Atomicity broken! Expected 20000, got %d" % final_val)
+        test_failed += 1
+    else:
+        test_passed += 1
+
+func _run_cmpxchg_stress_test() -> void:
+    print("\n>>> Testing Mode: MULTI-CORE SPINLOCK (LOCK CMPXCHG)")
+    setup_test(true, 2)
+    
+    # Both cores will use a spinlock to safely increment a shared counter at 0x2000.
+    # The lock state is at 0x2008. 0 = unlocked, 1 = locked.
+    var program: Array[String] = [
+        "MOV R8, 0x2000",  # Counter address
+        "MOV R9, 0x2008",  # Lock address
+        "MOV R10, 10",      # Number of iterations
+        
+        "loop_start:",
+        "CMP R10, 0",
+        "JE done",
+        
+        # Spinlock acquire
+        "spin:",
+        "MOV RAX, 0",      # Expected: unlocked (0)
+        "MOV RBX, 1",      # Desired: locked (1)
+        "LOCK CMPXCHG [R9], RBX",
+        "JNE spin",        # If ZF=0 (wasn't 0), spin again
+        
+        # Critical Section
+        "MOV RCX, [R8]",   # Read counter
+        "INC RCX",         # Increment
+        "MOV [R8], RCX",   # Write back
+        
+        # Spinlock release
+        "MOV QWORD [R9], 0",
+        
+        "DEC R10",
+        "JMP loop_start",
+        "done:",
+        "HALT"
+    ]
+    
+    memory_bus.request_write_sized(0, 0x2000, 0, 8, 0) # Counter = 0
+    memory_bus.request_write_sized(0, 0x2008, 0, 8, 0) # Lock = 0
+    
+    cores[0].ooo_pipeline.load_program(0x1000, program)
+    cores[1].ooo_pipeline.load_program(0x1000, program)
+    for c in cores: c.registers.rip = 0x1000
+    
+    var cycle = 0
+    while cycle < 1000000: 
+        for c in range(2):
+            cores[c].tick(cycle)
+        if cores[0].ooo_pipeline.has_halted and cores[1].ooo_pipeline.has_halted:
+            break
+        cycle += 1
+        
+    var final_val = memory_bus.request_read_sized(0, 0x2000, 8, 0)["data"]
+    print("Spinlock Test Finished in %d cycles. Final Counter [0x2000] = %d (Expected: 20)" % [cycle, final_val])
+    
+    if final_val != 20:
+        push_error("FAIL: Spinlock (CMPXCHG) Atomicity broken! Expected 20, got %d" % final_val)
+        test_failed += 1
+    else:
+        test_passed += 1
